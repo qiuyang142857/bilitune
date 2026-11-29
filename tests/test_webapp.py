@@ -109,9 +109,25 @@ def test_dns_rebinding_host_is_rejected(server):
     assert req(port, "/api/state", token=app.token, host=f"localhost:{port}")[0] == 200
 
 
-def test_ping_reveals_nothing(server):
+def test_ping_reveals_only_app_and_version(server):
+    from bilitune import __version__
+
     _, port, _ = server
-    assert req(port, "/api/ping") == (200, {"app": "bilitune"})
+    assert req(port, "/api/ping") == (200, {"app": "bilitune", "version": __version__})
+
+
+def test_second_launch_reuses_same_version_but_refuses_old_one(server, monkeypatch):
+    _, port, _ = server
+    opened, said = [], []
+    monkeypatch.setattr(webapp.webbrowser, "open", opened.append)
+    webapp.serve(port, open_browser=True, echo=said.append)  # 同版本：直接打开已有页面
+    assert opened == [f"http://127.0.0.1:{port}/"] and "已经在运行" in said[0]
+
+    monkeypatch.setattr(webapp, "_existing_instance", lambda p: "0.0.9")  # 模拟旧版本还开着
+    said.clear()
+    with pytest.raises(SystemExit):
+        webapp.serve(port, open_browser=True, echo=said.append)
+    assert "还在运行" in said[0] and len(opened) == 1
 
 
 def test_server_binds_loopback_only(server):

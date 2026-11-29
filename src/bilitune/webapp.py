@@ -453,8 +453,8 @@ def make_handler(app: App, port_ref: list[int]):
                 self.end_headers()
                 self.wfile.write(data)
                 return
-            if path == "/api/ping":  # 供第二次启动时识别已在运行的实例（不含任何数据）
-                return self._json(200, {"app": APP_ID})
+            if path == "/api/ping":  # 供第二次启动时识别已在运行的实例（只含程序名和版本号）
+                return self._json(200, {"app": APP_ID, "version": __version__})
             if path == "/api/state":
                 if self._authorized():
                     self._json(200, app.state())
@@ -524,14 +524,18 @@ def make_handler(app: App, port_ref: list[int]):
     return Handler
 
 
-def _existing_instance(port: int) -> bool:
+def _existing_instance(port: int) -> str | None:
+    """端口上已在运行的 BiliTune 的版本号；不是 BiliTune 或没有在运行时返回 None。"""
     import urllib.request
 
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/ping", timeout=1) as r:
-            return json.loads(r.read().decode()).get("app") == APP_ID
+            data = json.loads(r.read().decode())
     except (OSError, ValueError):
-        return False
+        return None
+    if not isinstance(data, dict) or data.get("app") != APP_ID:
+        return None
+    return str(data.get("version") or "未知")
 
 
 def create_server(app: App, port: int | None = None) -> ThreadingHTTPServer:
@@ -553,12 +557,19 @@ def create_server(app: App, port: int | None = None) -> ThreadingHTTPServer:
 
 def serve(port: int | None = None, open_browser: bool = True, echo: Callable[[str], None] = print) -> None:
     for p in ([port] if port else DEFAULT_PORTS):
-        if _existing_instance(p):
-            url = f"http://127.0.0.1:{p}/"
-            echo(f"BiliTune 已经在运行：{url}")
-            if open_browser:
-                webbrowser.open(url)
-            return
+        running = _existing_instance(p)
+        if running is None:
+            continue
+        url = f"http://127.0.0.1:{p}/"
+        if running != __version__:
+            # 旧版本还开着：不要悄悄打开旧页面（用户会以为更新没生效）
+            echo(f"另一个版本的 BiliTune（{running}）还在运行，所以这次打开的新版本（{__version__}）没有启动。")
+            echo("请先关闭旧的 BiliTune 窗口（或在旧网页里点“设置 → 退出 BiliTune”），然后重新双击启动。")
+            raise SystemExit(1)
+        echo(f"BiliTune 已经在运行：{url}")
+        if open_browser:
+            webbrowser.open(url)
+        return
     app = App()
     srv = create_server(app, port)
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
