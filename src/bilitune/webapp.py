@@ -34,6 +34,7 @@ from bilitune.store import Store
 APP_ID = "bilitune"
 DEFAULT_PORTS = range(8765, 8776)
 MAX_BODY = 4 * 1024 * 1024
+STATIC_FILES = {"/fonts/nunito-latin.woff2": ("web/fonts/nunito-latin.woff2", "font/woff2")}  # Nunito，SIL OFL 1.1
 MAX_OCR_BODY = 18 * 1024 * 1024  # 截图以 base64 上传（图片上限 12 MB）
 
 
@@ -363,7 +364,7 @@ def make_handler(app: App, port_ref: list[int]):
             if ctype.startswith("text/html"):
                 self.send_header("Content-Security-Policy",
                                  "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
-                                 "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'")
+                                 "img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'")
             self.end_headers()
             self.wfile.write(body)
 
@@ -410,6 +411,17 @@ def make_handler(app: App, port_ref: list[int]):
                 if "page" not in page_cache:
                     page_cache["page"] = _load_page(app.token)
                 return self._send(200, page_cache["page"], "text/html; charset=utf-8")
+            if path in STATIC_FILES:  # 只提供白名单里的打包文件（字体），不能读取任意路径
+                rel, ctype = STATIC_FILES[path]
+                data = resources.files("bilitune").joinpath(rel).read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "public, max-age=86400")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.end_headers()
+                self.wfile.write(data)
+                return
             if path == "/api/ping":  # 供第二次启动时识别已在运行的实例（不含任何数据）
                 return self._json(200, {"app": APP_ID})
             if path == "/api/state":

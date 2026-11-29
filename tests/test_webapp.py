@@ -319,3 +319,20 @@ def test_state_reports_ocr_availability(server):
     app, port, _ = server
     _, st = req(port, "/api/state", token=app.token)
     assert set(st["ocr"]) == {"available", "engine"}
+
+
+def test_bundled_font_is_served_and_nothing_else(server):
+    _, port, _ = server
+    r = urllib.request.urlopen(f"http://127.0.0.1:{port}/fonts/nunito-latin.woff2", timeout=5)
+    assert r.headers["Content-Type"] == "font/woff2" and r.read(4) == b"wOF2"
+    for bad in ("/fonts/../webapp.py", "/fonts/OFL.txt", "/web/index.html", "/fonts/x.woff2"):
+        assert req(port, bad)[0] == 404
+
+
+def test_page_csp_allows_only_local_fonts(server):
+    _, port, _ = server
+    r = urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5)
+    csp = r.headers["Content-Security-Policy"]
+    assert "font-src 'self'" in csp and "googleapis" not in csp
+    html = r.read().decode()
+    assert "fonts.googleapis" not in html and "blog.yangplanet.top" in html

@@ -372,3 +372,17 @@
 
 ### 其他
 - 用户 GitHub 账号已改名为 `qiuyang142857`（账号 ID 不变），仓库自动迁移；README 链接已更新。本地 git remote 仍为旧地址（GitHub 自动跳转），修改需用户授权。
+
+## 界面改版：蓝白渐变 + 圆润字体 + 作者主页卡片（2026-11-29）
+
+用户反馈：绿色背景不好看，希望蓝白渐变、圆润好看的字体，并在旁边美观地展示作者个人网站 https://blog.yangplanet.top/ 。
+
+- 配色：页面背景由天蓝 #cfe3ff 渐变到白色；内容放在悬浮的白色圆角卡片上；主按钮蓝色渐变胶囊形；深色模式为深蓝夜空色。
+- 字体：打包 Nunito（拉丁字符，39 KB，SIL OFL 1.1，许可证随附 web/fonts/Nunito-OFL.txt），中文优先使用已安装的圆体
+  （Yuanti SC / HarmonyOS Sans SC / MiSans），否则退回系统字体。**不从 Google Fonts 在线加载**（国内无法访问，也不让页面连外部网站）。
+  服务端只按白名单提供这一个字体文件；CSP 增加 font-src 'self'。
+- 作者卡片：使用作者网站自己的星球图标（纯 SVG、无脚本，内联）、站名 “A Planet's Polar Night” 与中文简介，
+  “访问 blog.yangplanet.top ↗” 新标签打开（noopener noreferrer），附 GitHub 仓库链接。
+  宽屏固定在右侧（sticky）；窄屏放到页面底部。
+  **没有用 iframe 嵌入网站**：那会让每个使用者打开 BiliTune 时自动访问作者网站，相当于遥测，违背项目原则；只有点击时才访问。
+- 截图检查：1280px 浅色/深色、520px 窄屏；修正作者卡片顶部未对齐、窄屏输入框提示文字被截断。
