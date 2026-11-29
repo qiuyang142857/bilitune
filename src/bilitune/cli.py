@@ -472,5 +472,20 @@ def login(
         raise typer.Exit(code=1)
 
 
+def _ensure_utf8_output() -> None:
+    """Windows 下输出被重定向（日志文件、管道、CI）时默认用 cp1252/GBK，打印中文会抛 UnicodeEncodeError。
+    真正的控制台窗口不受影响（Python 走 Unicode 控制台 API），所以只处理非终端输出。"""
+    import sys
+
+    for stream in (sys.stdout, sys.stderr):
+        enc = (getattr(stream, "encoding", "") or "").lower().replace("-", "")
+        if enc != "utf8" and hasattr(stream, "reconfigure") and not stream.isatty():
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except (ValueError, OSError):
+                pass
+
+
 def main() -> None:
+    _ensure_utf8_output()
     app()

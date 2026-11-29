@@ -53,3 +53,15 @@ def test_child_python_output_is_utf8_on_every_platform():
         lines = res.stdout.strip().splitlines()
         assert lines[0] == "天若有情 [BV1X24y1A7MU].mp3"
         assert lines[1].lower().replace("-", "") == "utf8"
+
+
+def test_cli_output_survives_non_utf8_redirect(tmp_path):
+    """模拟 Windows 重定向输出（cp1252）：打印中文不能崩溃。"""
+    import os
+    import subprocess
+
+    env = dict(os.environ, PYTHONIOENCODING="cp1252", PYTHONUTF8="0", BILITUNE_DATA_DIR=str(tmp_path))
+    cp = subprocess.run([sys.executable, "-m", "bilitune", "doctor", "-o", str(tmp_path / "out")],
+                        capture_output=True, env=env, timeout=120)
+    out = cp.stdout.decode("utf-8", errors="strict")
+    assert "环境检查" in out and "UnicodeEncodeError" not in cp.stderr.decode("utf-8", "replace")
