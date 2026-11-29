@@ -42,6 +42,7 @@ class BatchRunner:
         download_fn: Callable = downloader.download,
         lookahead: int = 3,
         search_gap: float = 1.5,
+        rate_limit_backoff: tuple[float, ...] = (30.0, 60.0),
         limit: int = 5,
         sleep: Callable[[float], None] = time.sleep,
     ):
@@ -55,6 +56,7 @@ class BatchRunner:
         self.download_fn = download_fn
         self.lookahead = lookahead
         self.search_gap = search_gap
+        self.rate_limit_backoff = rate_limit_backoff
         self.limit = limit
         self.sleep = sleep
 
@@ -69,6 +71,7 @@ class BatchRunner:
         self.finished = 0
         self.downloading: str | None = None
         self._searching_done = False
+        self.rate_limited_wait = 0.0  # 正在因 412 等待的秒数（供界面提示）
 
     # ---- 生命周期 ----
     def items(self) -> list[Item]:
@@ -154,14 +157,25 @@ class BatchRunner:
                 self.sleep(self.search_gap)  # 拉开请求间隔，减少触发 B 站 412
             first = False
             entry = self.entries[it.position]
-            try:
-                res = self.search_fn(entry.query, limit=self.limit, extra_args=self.login_args,
-                                     expected_duration=entry.expected_duration)
-            except Exception as exc:  # 不能让后台线程静默死掉，前台会一直等
-                res = search_mod.SearchResult(entry.query, failure=downloader.FailureKind.UNKNOWN, message=str(exc))
+            res = self._search_one(entry)
+            # 批量时被 412 限流：比单次搜索等得更久再试，仍失败才记为失败（不做规避，只是放慢）
+            for wait in self.rate_limit_backoff:
+                if res.failure is not downloader.FailureKind.RATE_LIMITED or self._stop.is_set():
+                    break
+                self.rate_limited_wait = wait
+                self.sleep(wait)
+                self.rate_limited_wait = 0.0
+                res = self._search_one(entry)
             with self._cond:
                 self._results[it.position] = res
                 self._cond.notify_all()
+
+    def _search_one(self, entry: Entry) -> search_mod.SearchResult:
+        try:
+            return self.search_fn(entry.query, limit=self.limit, extra_args=self.login_args,
+                                  expected_duration=entry.expected_duration)
+        except Exception as exc:  # 不能让后台线程静默死掉，前台会一直等
+            return search_mod.SearchResult(entry.query, failure=downloader.FailureKind.UNKNOWN, message=str(exc))
 
     def _download_loop(self) -> None:
         while True:

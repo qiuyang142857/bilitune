@@ -203,3 +203,21 @@ def test_real_search_finds_original():
     if res.failure is downloader.FailureKind.RATE_LIMITED:
         pytest.skip("B 站 412 限流")
     assert res.confident and "天若有情" in res.best.candidate.title
+
+
+# 2026-11-29 用 QQ 音乐歌单实测时自动选错的两个例子
+def test_drum_score_video_is_not_chosen():
+    cands = [
+        Candidate("BV1jWBqYvEDq", "租购【薛之谦】动态鼓谱", "鼓谱up", 270, 50000),
+        Candidate("BV16a4zeBEL6", "薛之谦《租购》百万豪装录音棚大声听【Hi-res】", "JLRS-LeoFM", 257, 40000),
+    ]
+    assert s.rank("租购 薛之谦", cands, expected_duration=270)[0].candidate.video_id == "BV16a4zeBEL6"
+
+
+def test_game_instrument_cover_and_live_are_not_confident():
+    cands = [
+        Candidate("BV143411j7fz", "【sky光遇】海阔天空 beyond 光遇琴谱超长超还原完整版 sky studio 语瞳原创", "Sky光遇琴谱_瞳", 313.8, 89023),
+        Candidate("BV1a6T9zgEw1", "【罕见完整版】BEYOND《海阔天空》1993 劲歌金曲 黄家驹神级现场", "thebards", 228.2, 6486),
+    ]
+    res = s.SearchResult("海阔天空 BEYOND", s.rank("海阔天空 BEYOND", cands, expected_duration=239))
+    assert not res.confident  # 没有原版录音时应当询问用户，而不是自信地选错

@@ -48,8 +48,11 @@ python3 -m venv .venv
 .venv/bin/bilitune playlist ~/Desktop/我的歌单.txt          # 每首给 3 个候选，回车选最佳
 .venv/bin/bilitune playlist ~/Desktop/我的歌单.txt --auto   # 有把握的自动选，只问不确定的
 .venv/bin/bilitune playlist "https://space.bilibili.com/xxx/favlist?fid=yyy"   # 公开收藏夹，直接全部下载
+.venv/bin/bilitune playlist "https://c6.y.qq.com/base/fcgi-bin/u?__=xxxx"   # QQ 音乐歌单分享链接
 .venv/bin/bilitune history                                  # 查看歌单进度
 ```
+QQ 音乐歌单：只读取歌名、歌手和时长，然后在 B 站找对应音源下载（不会从 QQ 音乐下载任何东西），歌单需要是公开的。
+
 TXT 每行一首：`后来 - 刘若英`、`稻香 周杰伦`，或直接贴 B 站链接 / BV 号。CSV 第一行写表头：`歌名,歌手,时长,链接`（后两列可省略）。
 
 选择时：**回车**=推荐的那个，**数字**=换一个，**s**=跳过，**a**=剩下的自动，**q**=退出。

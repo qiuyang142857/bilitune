@@ -248,8 +248,11 @@ def run_choices(runner, auto: bool, show: int, input_fn=input) -> bool:
         _flush_events(runner)
         res = runner.result_for(item.position, timeout=0)
         if res is None:
-            with console.status(f"正在搜索“{item.raw}”…"):
-                res = runner.result_for(item.position)
+            with console.status(f"正在搜索“{item.raw}”…") as st:
+                while res is None:
+                    res = runner.result_for(item.position, timeout=0.5)
+                    wait = runner.rate_limited_wait
+                    st.update(f"B 站暂时限制了搜索，等待 {wait:.0f} 秒后重试“{item.raw}”…" if wait else f"正在搜索“{item.raw}”…")
         _flush_events(runner)
         head = f"[bold]({n}/{total})[/bold] {item.raw}"
         if res.failure or not res.ranked:
@@ -295,9 +298,9 @@ def run_choices(runner, auto: bool, show: int, input_fn=input) -> bool:
     return True
 
 
-@app.command(help="批量下载歌单：TXT / CSV 文件或公开收藏夹链接。只需选版本，搜索和下载在后台进行。")
+@app.command(help="批量下载歌单：TXT / CSV 文件、公开收藏夹或 QQ 音乐歌单链接。只需选版本，搜索和下载在后台进行。")
 def playlist(
-    source: Annotated[str, typer.Argument(help="歌单文件路径，或 B 站公开收藏夹链接")],
+    source: Annotated[str, typer.Argument(help="歌单文件路径、B 站公开收藏夹链接，或 QQ 音乐歌单分享链接")],
     auto: Annotated[bool, typer.Option("--auto", help="匹配度高的歌自动选择，只询问不确定的")] = False,
     retry: Annotated[bool, typer.Option("--retry", help="重新处理上次失败或跳过的歌")] = False,
     show: Annotated[int, typer.Option("--show", min=1, max=10, help="每首显示几个候选")] = 3,
@@ -305,7 +308,7 @@ def playlist(
     audio_format: FormatOpt = "mp3",
     guest: GuestOpt = False,
 ) -> None:
-    from bilitune import batch, playlist as pl
+    from bilitune import batch, playlist as pl, qqmusic
     from bilitune.store import Store
 
     out_dir, login_args = _prepare(output, audio_format, guest)
@@ -314,6 +317,11 @@ def playlist(
             with console.status("正在读取收藏夹…"):
                 name, entries = pl.load_favlist(source, login_args)
             key = source.strip()
+        elif qqmusic.is_qq_link(source):
+            with console.status("正在读取 QQ 音乐歌单…"):
+                qid, name, entries = qqmusic.load(source)
+            key = f"qqmusic:{qid}"
+            console.print("[dim]已从 QQ 音乐读取歌名和歌手，将在 B 站搜索对应音源。[/dim]")
         else:
             path = Path(source).expanduser()
             if not path.is_file():

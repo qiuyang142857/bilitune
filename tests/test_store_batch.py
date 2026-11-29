@@ -235,3 +235,36 @@ def test_downloads_are_serial(store, tmp_path):
     r.start()
     r.finish()
     assert peak[0] == 1 and all(i.state == "done" for i in r.items())
+
+
+def test_rate_limited_search_backs_off_then_succeeds(store, tmp_path):
+    calls = []
+
+    def flaky(query, limit=5, extra_args=None, expected_duration=None):
+        calls.append(query)
+        if len(calls) == 1:
+            return s.SearchResult(query, failure=downloader.FailureKind.RATE_LIMITED, message="412")
+        return s.SearchResult(query, s.rank(query, CANDS["后来 刘若英"]))
+
+    slept = []
+    pid = store.open_playlist("src", "n", ["后来"])
+    r = batch.BatchRunner(store, pid, [Entry("后来", query="后来 刘若英")], tmp_path, search_fn=flaky,
+                          download_fn=Fakes().download, search_gap=0, sleep=slept.append, rate_limit_backoff=(30.0, 60.0))
+    r.start()
+    run_choices(r, auto=True, show=3, input_fn=scripted())
+    r.finish()
+    assert slept == [30.0] and len(calls) == 2 and r.items()[0].state == "done"
+
+
+def test_rate_limited_search_gives_up_after_backoff(store, tmp_path):
+    def always_412(query, **kw):
+        return s.SearchResult(query, failure=downloader.FailureKind.RATE_LIMITED, message="412")
+
+    slept = []
+    pid = store.open_playlist("src", "n", ["后来"])
+    r = batch.BatchRunner(store, pid, [Entry("后来", query="后来 刘若英")], tmp_path, search_fn=always_412,
+                          download_fn=Fakes().download, search_gap=0, sleep=slept.append, rate_limit_backoff=(30.0, 60.0))
+    r.start()
+    run_choices(r, auto=True, show=3, input_fn=scripted())
+    r.finish()
+    assert slept == [30.0, 60.0] and r.items()[0].state == "failed"
