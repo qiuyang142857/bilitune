@@ -129,7 +129,8 @@ details summary{cursor:pointer;color:var(--muted);font-size:13.5px;margin-top:8p
 .arrow{color:var(--muted)}
 .err{color:var(--bad);font-size:13px}
 .empty h2{font-size:19px;margin:0 0 4px;color:var(--title)}
-.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:14px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+@media(max-width:700px){.steps{grid-template-columns:minmax(0,1fr)}}
 .step{background:var(--soft);border-radius:18px;padding:16px}
 .step b{display:block;margin-bottom:4px;color:var(--title)}
 .step p{margin:0 0 10px;font-size:14px;color:var(--muted)}
