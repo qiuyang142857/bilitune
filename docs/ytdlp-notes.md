@@ -10,7 +10,11 @@
 | 提取音频 | `-x --audio-format mp3 --audio-quality 0..10 或 128K`，默认质量 5 | --help |
 | 指定 FFmpeg | `--ffmpeg-location PATH`（文件或所在目录） | --help |
 | 打印字段 | `-O/--print [WHEN:]TEMPLATE`，隐含 --quiet 与 --simulate，需下载时加 `--no-simulate` | --help |
-| 最终文件路径 | 计划用 `--print after_move:filepath`（第 1 阶段实测确认） | 待实测 |
+| 最终文件路径 | `--print after_move:<前缀>%(filepath)s` 输出转换后的最终路径；目标文件已存在时也会输出（仍会重新拉取音频流，所以 BiliTune 先自行按 `[id].ext` 查找跳过） | 2026-11-29 实测 |
+| 只要音频 | `-f ba/b`：B 站未登录时可取到 30216/30232/30280 三档 AAC，最高约 236 kbps；Hi-res/杜比需登录或会员，BiliTune 不处理 | 2026-11-29 实测 |
+| 进度输出 | `--print` 隐含 quiet，需加 `--progress --newline` 并用 `--progress-template download:…%(progress._percent_str)s` | 2026-11-29 实测 |
+| 无效视频报错 | 已删除/不存在：`This video may be deleted or geo-restricted`；格式非法的 BV：`extractor error (KeyError('bvid'))` | 2026-11-29 实测 |
+| b23.tv 短链 | yt-dlp 无专门提取器，BiliTune 自行跟随重定向 | 源码 grep |
 | 搜索前缀 | `bilisearch:关键词` / `bilisearchN:关键词`（N 为条数） | BiliBiliSearchIE._SEARCH_KEY |
 | 收藏夹 URL | `space.bilibili.com/<uid>/favlist?fid=<id>` 或 `bilibili.com/medialist/detail/ml<id>`；私密收藏夹返回 -403 → 需登录，本工具不处理 | BilibiliFavoritesListIE |
 | 单视频 URL | `bilibili.com/video/BV…` 或 `av…` | BiliBiliIE._VALID_URL |

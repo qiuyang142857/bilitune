@@ -9,7 +9,10 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from bilitune import __version__, environment, paths
+from rich.progress import BarColumn, Progress, TaskProgressColumn, TextColumn
+
+from bilitune import __version__, downloader, environment, paths
+from bilitune.inputs import InputError, parse_video
 
 app = typer.Typer(
     name="bilitune",
@@ -59,6 +62,57 @@ def doctor(
         console.print(f"[red]有 {len(failed)} 项未通过，请按说明处理后重新运行 bilitune doctor。[/red]")
         raise typer.Exit(code=1)
     console.print("[green]环境正常，可以开始使用。[/green]")
+
+
+@app.command(help="下载一个或多个视频的音频，例如：bilitune get BV1X24y1A7MU")
+def get(
+    links: Annotated[list[str], typer.Argument(help="B 站视频链接、BV 号或 b23.tv 短链，可写多个")],
+    output: Annotated[Path | None, typer.Option("--output", "-o", help="保存到哪个文件夹（默认 ~/Music/BiliTune）")] = None,
+    audio_format: Annotated[str, typer.Option("--format", "-f", help="mp3（默认，重新编码）或 m4a（保留 B 站原始 AAC，不重新编码）")] = "mp3",
+) -> None:
+    if audio_format not in downloader.AUDIO_FORMATS:
+        console.print(f"[red]不支持的格式：{audio_format}（可选：{'、'.join(downloader.AUDIO_FORMATS)}）[/red]")
+        raise typer.Exit(code=2)
+    out_dir = (output or paths.default_download_dir()).expanduser()
+
+    refs = []
+    failed = 0
+    for text in links:
+        try:
+            refs.append(parse_video(text))
+        except InputError as exc:
+            console.print(f"[red]✗ {exc}[/red]")
+            failed += 1
+
+    for i, ref in enumerate(refs, 1):
+        console.print(f"[bold]({i}/{len(refs)})[/bold] {ref.url}")
+        with Progress(
+            TextColumn("{task.description}"), BarColumn(), TaskProgressColumn(), TextColumn("{task.fields[extra]}"),
+            console=console, transient=True,
+        ) as bar:
+            task = bar.add_task("准备中", total=100, extra="")
+
+            def on_progress(p: downloader.Progress) -> None:
+                extra = " ".join(x for x in (p.speed, f"剩余 {p.eta}" if p.eta else "") if x)
+                bar.update(task, description=p.stage, completed=p.percent or 0, extra=extra)
+
+            result = downloader.download(ref, out_dir, audio_format, on_progress=on_progress)
+
+        if result.ok:
+            note = "（已存在，跳过）" if result.skipped else ""
+            for f in result.files:
+                console.print(f"[green]✓[/green] {f.name}{note}")
+        else:
+            failed += 1
+            console.print(f"[red]✗ {result.failure.value if result.failure else '失败'}[/red]：{result.hint}")
+            if result.message:
+                console.print(f"  [dim]{result.message}[/dim]")
+            for f in result.files:
+                console.print(f"  [yellow]已完成的部分：{f.name}[/yellow]")
+
+    console.print(f"保存位置：{out_dir}")
+    if failed:
+        raise typer.Exit(code=1)
 
 
 def main() -> None:

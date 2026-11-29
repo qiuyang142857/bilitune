@@ -63,3 +63,42 @@ def run(args: list[str], timeout: float = 30) -> ProcessResult:
 def ytdlp_command(*extra: str) -> list[str]:
     """用当前解释器调用 yt-dlp：[sys.executable, -m, yt_dlp, --ignore-config, ...]。"""
     return [sys.executable, "-m", "yt_dlp", *YTDLP_BASE_ARGS, *extra]
+
+
+def stream(args: list[str], on_line=None, keep_lines: int = 200) -> ProcessResult:
+    """运行长时间外部程序，逐行回调输出（stderr 合并到 stdout）。永不抛出 OSError。"""
+    from collections import deque
+
+    targs = tuple(str(a) for a in args)
+    tail: deque[str] = deque(maxlen=keep_lines)
+    try:
+        proc = subprocess.Popen(
+            list(targs),
+            shell=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+        )
+    except FileNotFoundError:
+        return ProcessResult(targs, None, error=f"找不到程序：{targs[0]}")
+    except PermissionError:
+        return ProcessResult(targs, None, error=f"没有执行权限：{targs[0]}")
+    except OSError as exc:
+        return ProcessResult(targs, None, error=f"无法启动：{exc}")
+    try:
+        assert proc.stdout is not None
+        for raw in proc.stdout:
+            line = raw.rstrip("\r\n")
+            tail.append(line)
+            if on_line:
+                on_line(line)
+        proc.wait()
+    except BaseException:
+        proc.kill()
+        proc.wait()
+        raise
+    return ProcessResult(targs, proc.returncode, "\n".join(tail), "")

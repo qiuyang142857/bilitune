@@ -2,7 +2,7 @@
 
 > 免费开源、在你自己电脑上运行的小工具：把你**有权下载**的 B 站视频里的音频保存成 MP3。
 
-⚠️ **开发中**：目前只完成了第 0 阶段（环境检查），还不能下载。
+⚠️ **开发中**：目前可以用命令下载单个视频的音频。网页界面和双击启动会在后续版本提供。
 
 ## 用途限制
 - 只用于你有权下载的内容（例如自己上传的、作者允许下载的）。
@@ -15,14 +15,36 @@
 | macOS（Apple Silicon） | 已实测 |
 | macOS（Intel）、Windows、Linux | 代码兼容，**未实测** |
 
-## 现在能试什么（开发者）
+## 安装（目前需要用一次终端）
+1. 安装 [Python 3.11+](https://www.python.org/downloads/) 和 FFmpeg（macOS：`brew install ffmpeg`）。
+2. 下载本项目（GitHub 页面右上角绿色 **Code → Download ZIP**，解压），在该文件夹里打开终端执行：
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -e '.[dev]'
-.venv/bin/bilitune doctor      # 检查 Python / yt-dlp / FFmpeg 是否就绪
-.venv/bin/python -m pytest     # 运行测试
+.venv/bin/pip install -e .
+.venv/bin/bilitune doctor      # 检查环境，全部显示“正常”即可
 ```
-需要提前安装 FFmpeg：macOS 运行 `brew install ffmpeg`。
+
+## 使用
+```bash
+# 粘贴 B 站链接或 BV 号，可一次写多个
+.venv/bin/bilitune get "https://www.bilibili.com/video/BV1X24y1A7MU"
+
+# 保存到指定文件夹
+.venv/bin/bilitune get BV1X24y1A7MU -o ~/Desktop/歌
+
+# 保留 B 站原始音频（m4a，不重新编码，无二次损失）
+.venv/bin/bilitune get BV1X24y1A7MU -f m4a
+```
+- 默认保存到 `~/Music/BiliTune`，文件名为 `标题 [BV号].mp3`，已下载过的会自动跳过。
+- 链接里的 `?p=2` 表示只下第 2 P；多 P 视频不写 `p` 会下载全部分 P。
+
+## 开发
+```bash
+.venv/bin/pip install -e '.[dev]'
+.venv/bin/python -m pytest                # 离线 + 集成测试
+.venv/bin/python -m pytest -m network     # 联网实测（会访问 B 站）
+```
+进度与验证记录见 [docs/progress.md](docs/progress.md)。
 
 不会用终端的话也没关系：后续版本会提供双击就能打开的网页界面和图文教程。
 
