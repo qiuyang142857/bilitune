@@ -38,6 +38,17 @@ python3 -m venv .venv
 - 默认保存到 `~/Music/BiliTune`，文件名为 `标题 [BV号].mp3`，已下载过的会自动跳过。
 - 链接里的 `?p=2` 表示只下第 2 P；多 P 视频不写 `p` 会下载全部分 P。
 
+## 使用自己的 B 站账号（可选）
+先在浏览器里登录 bilibili.com，然后：
+```bash
+.venv/bin/bilitune login chrome     # 也可以是 edge、safari、firefox
+.venv/bin/bilitune login --status   # 查看当前状态
+.venv/bin/bilitune login --logout   # 不再使用
+```
+- BiliTune **不会要你输入密码**，也不会复制或保存 Cookie，每次下载时直接读取浏览器的登录状态。
+- macOS 可能弹出“钥匙串”授权，点“允许”即可；Safari 需要在“系统设置 → 隐私与安全性 → 完全磁盘访问权限”里允许终端。
+- 登录只能拿到**你的账号本来就有权使用**的音质：Hi-res、杜比音轨需要大会员。
+
 ## 开发
 ```bash
 .venv/bin/pip install -e '.[dev]'

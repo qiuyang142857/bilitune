@@ -19,3 +19,6 @@
 | 收藏夹 URL | `space.bilibili.com/<uid>/favlist?fid=<id>` 或 `bilibili.com/medialist/detail/ml<id>`；私密收藏夹返回 -403 → 需登录，本工具不处理 | BilibiliFavoritesListIE |
 | 单视频 URL | `bilibili.com/video/BV…` 或 `av…` | BiliBiliIE._VALID_URL |
 | 分 P | 多 P 视频且 URL 无 `?p=` 时，默认作为播放列表返回全部分 P；`--no-playlist` 只取 P1；`?p=N` 取第 N P。标题追加 ` pNN 分P名`，id 追加 `_pN` | bilibili.py 第 776–824 行 |
+| 登录 | `--cookies-from-browser chrome/edge/safari/firefox…` 或 `--cookies FILE`（注意：会把 Cookie 写回该文件）。yt-dlp 以 SESSDATA Cookie 判断是否登录 | --help、BilibiliBaseIE.is_logged_in |
+| 大会员音轨 | 提取器会加入 `dash.flac.audio`（Hi-res）与 `dash.dolby.audio`（杜比），仅当账号有权限时 B 站才返回 | bilibili.py extract_formats |
+| 未登录画质 | 2026-11-29 实测未登录已可拿到 1012 高的视频流，**不能**用分辨率判断登录 → 改为请求 /x/web-interface/nav | 实测 |

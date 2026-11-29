@@ -4,6 +4,8 @@
 
 ## 边界
 - 只处理用户有权下载的 B 站内容。不实现绕过付费、DRM、登录权限或风控的功能。
+- 登录 = 使用用户自己浏览器中的 B 站登录（yt-dlp --cookies-from-browser / --cookies）。
+  不接触密码、不复制/保存/打印 Cookie 内容；settings.json 只记浏览器名或 cookies.txt 路径。
 - 不要：服务器、账号系统、AI API、遥测、Docker、Redis、Electron、前端框架。
 - 本地网页界面（第 5 阶段）只用标准库 http.server + 单个 HTML，仅监听 127.0.0.1。
 - 网易云 / QQ 音乐 / Spotify 链接导入留到后续版本。
@@ -13,6 +15,7 @@
 - RapidFuzz / Mutagen / Questionary 仅在具体功能需要时引入，并在 docs/progress.md 写明原因。
 - 外部程序只经 `bilitune.process.run()` 调用：参数列表、shell=False、永不抛 OSError。
 - yt-dlp 只用 `process.ytdlp_command()`（当前解释器 + `--ignore-config`）。
+  唯一例外：`bilitune._navcheck` 在独立子进程里用 yt-dlp Python API 查询登录状态（CLI 无此功能）。
 - FFmpeg/FFprobe 用 `environment.find_executable()` 查找（支持 BILITUNE_FFMPEG / BILITUNE_FFPROBE）。
 - 默认 MP3、并发 1。不宣传转码提升音质。
 - yt-dlp 参数、搜索前缀、收藏夹、分 P 行为：先核对已安装版本的 --help 或源码，记录到 docs/ytdlp-notes.md。

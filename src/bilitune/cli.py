@@ -11,7 +11,7 @@ from rich.table import Table
 
 from rich.progress import BarColumn, Progress, TaskProgressColumn, TextColumn
 
-from bilitune import __version__, downloader, environment, paths
+from bilitune import __version__, auth, downloader, environment, paths, settings
 from bilitune.inputs import InputError, parse_video
 
 app = typer.Typer(
@@ -69,11 +69,18 @@ def get(
     links: Annotated[list[str], typer.Argument(help="B 站视频链接、BV 号或 b23.tv 短链，可写多个")],
     output: Annotated[Path | None, typer.Option("--output", "-o", help="保存到哪个文件夹（默认 ~/Music/BiliTune）")] = None,
     audio_format: Annotated[str, typer.Option("--format", "-f", help="mp3（默认，重新编码）或 m4a（保留 B 站原始 AAC，不重新编码）")] = "mp3",
+    guest: Annotated[bool, typer.Option("--guest", help="本次不使用登录信息")] = False,
 ) -> None:
     if audio_format not in downloader.AUDIO_FORMATS:
         console.print(f"[red]不支持的格式：{audio_format}（可选：{'、'.join(downloader.AUDIO_FORMATS)}）[/red]")
         raise typer.Exit(code=2)
     out_dir = (output or paths.default_download_dir()).expanduser()
+    conf = settings.load()
+    login_args = [] if guest else auth.cookie_args(conf)
+    if login_args:
+        console.print(f"[dim]使用登录信息：{conf.cookies_browser or conf.cookies_file}[/dim]")
+    else:
+        console.print("[dim]未登录模式（最高约 192–236 kbps AAC）。运行 bilitune login 可使用你的账号音质。[/dim]")
 
     refs = []
     failed = 0
@@ -96,7 +103,7 @@ def get(
                 extra = " ".join(x for x in (p.speed, f"剩余 {p.eta}" if p.eta else "") if x)
                 bar.update(task, description=p.stage, completed=p.percent or 0, extra=extra)
 
-            result = downloader.download(ref, out_dir, audio_format, on_progress=on_progress)
+            result = downloader.download(ref, out_dir, audio_format, on_progress=on_progress, extra_args=login_args)
 
         if result.ok:
             note = "（已存在，跳过）" if result.skipped else ""
@@ -112,6 +119,53 @@ def get(
 
     console.print(f"保存位置：{out_dir}")
     if failed:
+        raise typer.Exit(code=1)
+
+
+@app.command(help="使用你在浏览器中的 B 站登录状态（不需要输入密码）。例如：bilitune login chrome")
+def login(
+    browser: Annotated[str | None, typer.Argument(help=f"浏览器：{'、'.join(settings.SUPPORTED_BROWSERS)}")] = None,
+    cookies: Annotated[Path | None, typer.Option("--cookies", help="改用 Netscape 格式的 cookies.txt 文件")] = None,
+    status: Annotated[bool, typer.Option("--status", help="只查看当前登录状态")] = False,
+    logout: Annotated[bool, typer.Option("--logout", help="不再使用登录信息")] = False,
+) -> None:
+    conf = settings.load()
+    if logout:
+        settings.save(settings.Settings())
+        console.print("已取消登录设置。BiliTune 从未保存你的 Cookie，浏览器里的登录不受影响。")
+        return
+    if browser or cookies:
+        if browser and browser.lower() not in settings.SUPPORTED_BROWSERS:
+            console.print(f"[red]不支持的浏览器：{browser}（可选：{'、'.join(settings.SUPPORTED_BROWSERS)}）[/red]")
+            raise typer.Exit(code=2)
+        conf = settings.Settings(
+            cookies_browser=browser.lower() if browser and not cookies else None,
+            cookies_file=str(cookies.expanduser().resolve()) if cookies else None,
+        )
+    elif not status and not conf.login_configured:
+        console.print("请指定浏览器，例如：[bold]bilitune login chrome[/bold]")
+        console.print("先在该浏览器打开 bilibili.com 并登录你的账号。")
+        raise typer.Exit(code=2)
+
+    console.print("正在检测登录状态（macOS 可能弹出钥匙串授权，请点“允许”）…")
+    st = auth.check_login(conf)
+    color = {"PREMIUM": "green", "LOGGED_IN": "green", "GUEST": "yellow"}.get(st.state.name, "red")
+    ok_states = (auth.LoginState.LOGGED_IN, auth.LoginState.PREMIUM)
+    if st.state in ok_states:
+        console.print(f"[{color}]{st.state.value}[/{color}]：{st.detail}")
+        if st.state is auth.LoginState.LOGGED_IN:
+            console.print("  [dim]非大会员账号：可用音质与未登录接近；Hi-res / 杜比音轨需要大会员。[/dim]")
+    else:
+        console.print(f"[{color}]{st.state.value}[/{color}]")
+        if st.detail:
+            console.print(f"  {st.detail}")
+    if (browser or cookies) and st.state in (auth.LoginState.LOGGED_IN, auth.LoginState.PREMIUM):
+        settings.save(conf)
+        console.print("已保存设置：以后 bilitune get 会自动使用这个登录。（只记住浏览器名称，不保存 Cookie）")
+    elif browser or cookies:
+        console.print("[yellow]未保存设置。请先在浏览器登录 bilibili.com 后重试。[/yellow]")
+        raise typer.Exit(code=1)
+    elif st.state not in (auth.LoginState.LOGGED_IN, auth.LoginState.PREMIUM):
         raise typer.Exit(code=1)
 
 

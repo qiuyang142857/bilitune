@@ -62,3 +62,27 @@
 ## 下一步（第 2 阶段：歌曲搜索）
 - `bilisearchN:关键词` 取候选（标题、UP 主、时长、播放量），让用户选择后下载。
 - 评估是否需要 RapidFuzz 做歌名/时长匹配排序（需要时再加入并说明理由）。
+
+## 第 1.5 阶段：使用自己的 B 站登录（2026-11-29，已完成）
+
+用户要求支持登录，以便获取账号本身有权使用的音质（大会员 Hi-res / 杜比）。
+
+### 完成内容
+- `bilitune login chrome|edge|safari|…`、`--cookies cookies.txt`、`--status`、`--logout`。
+  检测为“已登录”后才保存设置；只保存浏览器名称或文件路径。
+- 登录检测：`bilitune._navcheck` 子进程请求 B 站 nav 接口，只取 isLogin / vipStatus / uname。
+  （最初用“可用分辨率”判断，实测未登录也能拿到 1080 级视频，已放弃。）
+- `bilitune get` 自动带上登录参数；`--guest` 本次不用登录。
+- Cookie 读取失败单独分类，并给出 macOS 提示（钥匙串授权、Safari 需完全磁盘访问权限）。
+
+### 验证结果
+| 类型 | 结果 |
+|---|---|
+| 离线测试 | 90 通过（新增：设置读写与损坏文件、nav 结果解释、Cookie 错误提示、login/logout/--guest 的 CLI 流程） |
+| 外部程序集成测试 | 3 通过（同上阶段） |
+| B 站联网实测 | 2 通过：真实下载；空 Cookie 文件被 B 站正确识别为未登录。Firefox 未安装时正确报“没找到 Cookie 数据库” |
+| 未执行 | **用真实登录账号的检测与下载**：读取 Chrome/Edge Cookie 会弹出 macOS 钥匙串授权，需要用户本人操作；大会员 FLAC/杜比音轨实测 |
+
+### 已知问题
+- 使用 `--cookies FILE` 时 yt-dlp 会把 Cookie 写回该文件（yt-dlp 自身行为）。
+- 大会员音源转成 MP3 仍是有损；以后可考虑提供 FLAC 原样保存选项。

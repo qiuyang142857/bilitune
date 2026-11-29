@@ -23,6 +23,7 @@ _PROG = "BTPROG\t"
 class FailureKind(str, Enum):
     NETWORK = "网络错误"
     NOT_FOUND = "视频不存在或无法访问"
+    COOKIES = "无法读取浏览器登录信息"
     LOGIN_REQUIRED = "需要登录才能访问"
     PAID = "需要付费或大会员"
     REGION = "地区限制"
@@ -38,7 +39,8 @@ class FailureKind(str, Enum):
 _HINTS = {
     FailureKind.NETWORK: "请检查网络后重试。",
     FailureKind.NOT_FOUND: "请确认链接是否正确、视频是否仍然公开。",
-    FailureKind.LOGIN_REQUIRED: "BiliTune 只下载无需登录即可访问的内容。",
+    FailureKind.COOKIES: "请运行 bilitune login --status 查看原因；Chrome/Edge 弹出钥匙串授权时请点“允许”。",
+    FailureKind.LOGIN_REQUIRED: "请先在浏览器登录 B 站，再运行 bilitune login 设置；本工具只能下载你的账号有权访问的内容。",
     FailureKind.PAID: "BiliTune 不支持付费或会员内容。",
     FailureKind.REGION: "该视频在当前地区不可用。",
     FailureKind.RATE_LIMITED: "请过几分钟再试，并减少连续下载的数量。",
@@ -54,6 +56,7 @@ _HINTS = {
 _RULES: list[tuple[FailureKind, tuple[str, ...]]] = [
     (FailureKind.RATE_LIMITED, ("http error 412", "precondition failed", "http error 429")),
     (FailureKind.NOT_FOUND, ("may be deleted", "http error 404", "does not exist", "video unavailable", "啥都木有", "-404")),
+    (FailureKind.COOKIES, ("cookies database", "decrypt", "binarycookies", "keyring", "cookie file", "cookies from")),
     (FailureKind.PAID, ("premium", "大会员", "paid", "purchase", "付费", "vip")),
     (FailureKind.LOGIN_REQUIRED, ("login", "log in", "registered users", "cookies", "http error 403", "private")),
     (FailureKind.REGION, ("geo restrict", "geo-restrict", "not available in your", "地区")),
@@ -111,7 +114,8 @@ class DownloadResult:
         return _HINTS.get(self.failure, "") if self.failure else ""
 
 
-def build_args(ref: VideoRef, out_dir: Path, audio_format: str, ffmpeg_path: str | None) -> list[str]:
+def build_args(ref: VideoRef, out_dir: Path, audio_format: str, ffmpeg_path: str | None,
+               extra_args: list[str] | None = None) -> list[str]:
     if audio_format not in AUDIO_FORMATS:
         raise ValueError(f"不支持的格式：{audio_format}")
     args = [
@@ -131,6 +135,7 @@ def build_args(ref: VideoRef, out_dir: Path, audio_format: str, ffmpeg_path: str
     ]
     if ffmpeg_path:
         args += ["--ffmpeg-location", ffmpeg_path]
+    args += extra_args or []  # 例如登录用的 --cookies-from-browser
     # 多 P 视频未指定 ?p= 时，yt-dlp 默认下载全部分 P（见 docs/ytdlp-notes.md）
     args += ["--", ref.url]
     return process.ytdlp_command(*args)
@@ -207,6 +212,7 @@ def download(
     audio_format: str = "mp3",
     on_progress: Callable[[Progress], None] | None = None,
     runner: Callable = process.stream,
+    extra_args: list[str] | None = None,
 ) -> DownloadResult:
     ffmpeg = environment.find_executable("ffmpeg", "BILITUNE_FFMPEG")
     ffprobe = environment.find_executable("ffprobe", "BILITUNE_FFPROBE")
@@ -236,7 +242,7 @@ def download(
         if _parse_progress(line, prog) and on_progress:
             on_progress(prog)
 
-    res = runner(build_args(ref, out_dir, audio_format, ffmpeg), on_line)
+    res = runner(build_args(ref, out_dir, audio_format, ffmpeg, extra_args), on_line)
 
     if res.error:
         return DownloadResult(ref, False, failure=FailureKind.ENVIRONMENT, message=res.error)
