@@ -34,7 +34,12 @@ from bilitune.store import Store
 APP_ID = "bilitune"
 DEFAULT_PORTS = range(8765, 8776)
 MAX_BODY = 4 * 1024 * 1024
-STATIC_FILES = {"/fonts/nunito-latin.woff2": ("web/fonts/nunito-latin.woff2", "font/woff2")}  # Nunito，SIL OFL 1.1
+# 打包的字体（均为 SIL OFL 1.1，许可证见 web/fonts/*-OFL.txt）：Nunito（拉丁字母）+ 思源柔黑体子集（中文，tools/build_cjk_font.py 生成）
+STATIC_FILES = {
+    "/fonts/nunito-latin.woff2": ("web/fonts/nunito-latin.woff2", "font/woff2"),
+    "/fonts/rounded-cjk-400.woff2": ("web/fonts/rounded-cjk-400.woff2", "font/woff2"),
+    "/fonts/rounded-cjk-700.woff2": ("web/fonts/rounded-cjk-700.woff2", "font/woff2"),
+}
 MAX_OCR_BODY = 18 * 1024 * 1024  # 截图以 base64 上传（图片上限 12 MB）
 
 

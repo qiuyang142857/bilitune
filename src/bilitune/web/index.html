@@ -9,8 +9,10 @@
    IDEA   a clear sky: the page starts in soft blue and fades to white; the work sits on floating white cards
    PICTURE the choice card, candidates as rounded rows with a match meter and duration against the original
    COLOUR sky blue #cfe3ff fading to white, deep blue ink #12306b, working blue #2563eb, green for done, red for failure
-   TYPE   Nunito (bundled, Latin) + rounded CJK (Yuanti / HarmonyOS Sans / MiSans when installed) for a soft, rounded feel
+   TYPE   bundled Nunito (Latin) + bundled Resource Han Rounded subset (Chinese) so every machine gets the same rounded letters
    LAYOUT laptop: header grid of input card + author card on the right, then the choice card and jobs; phone: one column, author card at the end */
+@font-face{font-family:"BiliTune Rounded";src:url("/fonts/rounded-cjk-400.woff2") format("woff2");font-weight:100 599;font-display:swap}
+@font-face{font-family:"BiliTune Rounded";src:url("/fonts/rounded-cjk-700.woff2") format("woff2");font-weight:600 900;font-display:swap}
 @font-face{font-family:"Nunito";src:url("/fonts/nunito-latin.woff2") format("woff2");font-weight:400 800;font-display:swap;
   unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 :root{color-scheme:light dark;
@@ -21,7 +23,7 @@
   --ok:light-dark(#16a36a,#4ade9a);--ok-soft:light-dark(#e3f7ee,#143428);
   --warn:light-dark(#b45f06,#ffbe5c);--warn-soft:light-dark(#fff4e2,#352a14);--bad:light-dark(#d33a2c,#ff7d70);--bad-soft:light-dark(#feeceb,#3b1b1b);
   --shadow:0 10px 30px light-dark(rgba(37,99,235,.10),rgba(0,0,0,.35)),0 1px 2px light-dark(rgba(20,34,61,.06),rgba(0,0,0,.3));
-  --font:"Nunito","Yuanti SC","YuanTi SC","圆体-简","HarmonyOS Sans SC","MiSans","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+  --font:"Nunito","BiliTune Rounded","Yuanti SC","HarmonyOS Sans SC","MiSans","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{background:var(--bg)}
@@ -133,6 +135,15 @@ details summary{cursor:pointer;color:var(--muted);font-size:13.5px;margin-top:8p
 .step p{margin:0 0 10px;font-size:14px;color:var(--muted)}
 .ex{font-size:14px;min-height:36px;padding:5px 14px;text-align:left;overflow-wrap:anywhere;border-radius:999px;color:var(--blue);font-weight:600}
 .note{font-size:13.5px;color:var(--muted);margin-top:6px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:8px;padding:22px;border-radius:24px;
+  background:linear-gradient(160deg,var(--blue-soft),var(--card) 70%);border:1px solid var(--line)}
+.notes h3{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:16px;font-weight:800;color:var(--title)}
+.notes .dot{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#9cc3ff,#2563eb);box-shadow:0 3px 8px rgba(37,99,235,.3);flex:none}
+.notes .dot.warm{background:radial-gradient(circle at 35% 35%,#ffe1b8,#f59e0b);box-shadow:0 3px 8px rgba(245,158,11,.3)}
+.notes ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.notes li{position:relative;padding-left:18px;font-size:14px;line-height:1.6;color:var(--ink)}
+.notes li::before{content:"";position:absolute;left:3px;top:.62em;width:7px;height:7px;border-radius:50%;background:var(--blue-line)}
+.notes li b{font-weight:700;color:var(--title)}
 dialog{border:0;border-radius:24px;background:var(--card);color:var(--ink);max-width:560px;width:calc(100% - 32px);padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 dialog::backdrop{background:rgba(13,26,63,.35)}
 dialog h2{margin:0 0 4px;font-size:22px;color:var(--title)}
@@ -153,7 +164,7 @@ input[type=text],select{width:100%;font-size:16px;padding:10px 14px;border-radiu
     <div class="top">
       <div class="logo">
         <svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="bt-disc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8ff8"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient></defs><circle cx="20" cy="20" r="19" fill="url(#bt-disc)"/><circle cx="20" cy="20" r="14" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="1.2"/><circle cx="20" cy="20" r="10.5" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="1.2"/><circle cx="20" cy="20" r="6.5" fill="#fff"/><circle cx="20" cy="20" r="2" fill="#2563eb"/></svg>
-        <div><h1>BiliTune</h1><div class="tagline">把 B 站上的好歌，安静地存进你的电脑</div></div>
+        <div><h1>BiliTune</h1><div class="tagline">通过 B 站下歌</div></div>
       </div>
       <span class="spacer"></span>
       <button class="ghost" id="btn-folder" title="在访达 / 资源管理器中打开">打开下载文件夹</button>
@@ -166,7 +177,7 @@ input[type=text],select{width:100%;font-size:16px;padding:10px 14px;border-radiu
       <section class="panel" aria-label="添加">
         <div class="chips" id="chips"></div>
         <label for="input" class="lbl">粘贴链接、歌单，或输入歌名</label>
-        <textarea id="input" rows="2" placeholder="例如：天若有情 A-Lin　·　B 站视频链接　·　QQ 音乐 / 网易云音乐歌单链接　·　多行歌名　·　直接粘贴歌单截图"></textarea>
+        <textarea id="input" rows="2" placeholder="在这里粘贴或输入，然后点“开始”"></textarea>
         <div class="controls">
           <button class="go" id="btn-go">开始</button>
           <div class="seg" role="group" aria-label="怎么选版本">
@@ -192,12 +203,34 @@ input[type=text],select{width:100%;font-size:16px;padding:10px 14px;border-radiu
     <div class="steps">
       <div class="step"><b>一首歌</b><p>输入“歌名 歌手”，在 B 站找最合适的版本。</p><button class="ex" data-ex="天若有情 A-Lin">天若有情 A-Lin</button></div>
       <div class="step"><b>一个 B 站视频</b><p>粘贴视频链接或 BV 号，只保存音频。</p><button class="ex" data-ex="https://www.bilibili.com/video/BV1X24y1A7MU">BV1X24y1A7MU</button></div>
-      <div class="step"><b>一整个歌单</b><p>QQ 音乐、网易云音乐的分享链接、多行歌名，或者任何 App 的歌单截图（点“从截图识别”或直接粘贴图片）。</p><button class="ex" data-ex="后来 - 刘若英&#10;稻香 - 周杰伦&#10;起风了 - 买辣椒也用券">三首歌的示例歌单</button></div>
+      <div class="step"><b>一整个歌单</b><p>QQ 音乐、网易云音乐的分享链接，或者多行歌名。</p><button class="ex" data-ex="后来 - 刘若英&#10;稻香 - 周杰伦&#10;起风了 - 买辣椒也用券">三首歌的示例歌单</button></div>
     </div>
-    <p class="note">只下载你有权下载的内容。转成 MP3 不会让音质变好；登录 B 站后可使用你的账号本来就有的音质。</p>
   </section>
 
 </main>
+  <section class="notes" aria-label="使用说明与注意事项">
+    <div class="notes-col">
+      <h3><span class="dot" aria-hidden="true"></span>可以输入什么</h3>
+      <ul>
+        <li><b>歌名 + 歌手</b>，例如「天若有情 A-Lin」</li>
+        <li><b>B 站视频链接或 BV 号</b>，App 里“分享”复制的文字也可以</li>
+        <li><b>QQ 音乐 / 网易云音乐</b>的歌单分享链接</li>
+        <li><b>多行歌名</b>，一行一首，Shift + 回车换行</li>
+        <li><b>歌单截图</b>：点“从截图识别”，或直接粘贴图片</li>
+        <li>歌名后加 <b>?</b> 自己挑版本；加<b>“翻唱”</b>找翻唱版</li>
+      </ul>
+    </div>
+    <div class="notes-col">
+      <h3><span class="dot warm" aria-hidden="true"></span>注意事项</h3>
+      <ul>
+        <li>只下载你<b>有权下载</b>的内容</li>
+        <li>转成 MP3 不会让音质变好；想保留原始音频，可在设置里选 M4A</li>
+        <li>登录 B 站后，可使用你的账号本来就有的音质（Hi-res 需要大会员）</li>
+        <li>截图识别可能有错字，点“开始”前请看一眼输入框</li>
+        <li>所有处理都在你的电脑上完成，不上传、不收集任何数据</li>
+      </ul>
+    </div>
+  </section>
   </div>
   <aside class="author side" aria-label="作者主页">
         <span class="orbit" aria-hidden="true"></span>
