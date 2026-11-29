@@ -22,3 +22,5 @@
 | 登录 | `--cookies-from-browser chrome/edge/safari/firefox…` 或 `--cookies FILE`（注意：会把 Cookie 写回该文件）。yt-dlp 以 SESSDATA Cookie 判断是否登录 | --help、BilibiliBaseIE.is_logged_in |
 | 大会员音轨 | 提取器会加入 `dash.flac.audio`（Hi-res）与 `dash.dolby.audio`（杜比），仅当账号有权限时 B 站才返回 | bilibili.py extract_formats |
 | 未登录画质 | 2026-11-29 实测未登录已可拿到 1012 高的视频流，**不能**用分辨率判断登录 → 改为请求 /x/web-interface/nav | 实测 |
+| 搜索结果字段 | `--flat-playlist` 只有 av 号 URL，无标题/时长；需完整解析，`-O` 可取 id(BV)/title/uploader/duration/view_count，5 条约 9 秒 | 2026-11-29 实测 |
+| 搜索 412 | `api.bilibili.com/x/web-interface/search/type` 常返回 412 Precondition Failed（风控），间隔后重试通常恢复 | 2026-11-29 实测 |

@@ -64,13 +64,12 @@ def doctor(
     console.print("[green]环境正常，可以开始使用。[/green]")
 
 
-@app.command(help="下载一个或多个视频的音频，例如：bilitune get BV1X24y1A7MU")
-def get(
-    links: Annotated[list[str], typer.Argument(help="B 站视频链接、BV 号或 b23.tv 短链，可写多个")],
-    output: Annotated[Path | None, typer.Option("--output", "-o", help="保存到哪个文件夹（默认 ~/Music/BiliTune）")] = None,
-    audio_format: Annotated[str, typer.Option("--format", "-f", help="mp3（默认，重新编码）或 m4a（保留 B 站原始 AAC，不重新编码）")] = "mp3",
-    guest: Annotated[bool, typer.Option("--guest", help="本次不使用登录信息")] = False,
-) -> None:
+OutputOpt = Annotated[Path | None, typer.Option("--output", "-o", help="保存到哪个文件夹（默认 ~/Music/BiliTune）")]
+FormatOpt = Annotated[str, typer.Option("--format", "-f", help="mp3（默认，重新编码）或 m4a（保留 B 站原始 AAC，不重新编码）")]
+GuestOpt = Annotated[bool, typer.Option("--guest", help="本次不使用登录信息")]
+
+
+def _prepare(output: Path | None, audio_format: str, guest: bool) -> tuple[Path, list[str]]:
     if audio_format not in downloader.AUDIO_FORMATS:
         console.print(f"[red]不支持的格式：{audio_format}（可选：{'、'.join(downloader.AUDIO_FORMATS)}）[/red]")
         raise typer.Exit(code=2)
@@ -80,8 +79,44 @@ def get(
     if login_args:
         console.print(f"[dim]使用登录信息：{conf.cookies_browser or conf.cookies_file}[/dim]")
     else:
-        console.print("[dim]未登录模式（最高约 192–236 kbps AAC）。运行 bilitune login 可使用你的账号音质。[/dim]")
+        console.print("[dim]未登录模式。运行 bilitune login chrome 可使用你的账号音质。[/dim]")
+    return out_dir, login_args
 
+
+def _download_one(ref, out_dir: Path, audio_format: str, login_args: list[str]) -> bool:
+    with Progress(
+        TextColumn("{task.description}"), BarColumn(), TaskProgressColumn(), TextColumn("{task.fields[extra]}"),
+        console=console, transient=True,
+    ) as bar:
+        task = bar.add_task("准备中", total=100, extra="")
+
+        def on_progress(p: downloader.Progress) -> None:
+            extra = " ".join(x for x in (p.speed, f"剩余 {p.eta}" if p.eta else "") if x)
+            bar.update(task, description=p.stage, completed=p.percent or 0, extra=extra)
+
+        result = downloader.download(ref, out_dir, audio_format, on_progress=on_progress, extra_args=login_args)
+
+    if result.ok:
+        note = "（已存在，跳过）" if result.skipped else ""
+        for f in result.files:
+            console.print(f"[green]✓[/green] {f.name}{note}")
+        return True
+    console.print(f"[red]✗ {result.failure.value if result.failure else '失败'}[/red]：{result.hint}")
+    if result.message:
+        console.print(f"  [dim]{result.message}[/dim]")
+    for f in result.files:
+        console.print(f"  [yellow]已完成的部分：{f.name}[/yellow]")
+    return False
+
+
+@app.command(help="下载一个或多个视频的音频，例如：bilitune get BV1X24y1A7MU")
+def get(
+    links: Annotated[list[str], typer.Argument(help="B 站视频链接、BV 号或 b23.tv 短链，可写多个")],
+    output: OutputOpt = None,
+    audio_format: FormatOpt = "mp3",
+    guest: GuestOpt = False,
+) -> None:
+    out_dir, login_args = _prepare(output, audio_format, guest)
     refs = []
     failed = 0
     for text in links:
@@ -90,35 +125,90 @@ def get(
         except InputError as exc:
             console.print(f"[red]✗ {exc}[/red]")
             failed += 1
-
     for i, ref in enumerate(refs, 1):
         console.print(f"[bold]({i}/{len(refs)})[/bold] {ref.url}")
-        with Progress(
-            TextColumn("{task.description}"), BarColumn(), TaskProgressColumn(), TextColumn("{task.fields[extra]}"),
-            console=console, transient=True,
-        ) as bar:
-            task = bar.add_task("准备中", total=100, extra="")
-
-            def on_progress(p: downloader.Progress) -> None:
-                extra = " ".join(x for x in (p.speed, f"剩余 {p.eta}" if p.eta else "") if x)
-                bar.update(task, description=p.stage, completed=p.percent or 0, extra=extra)
-
-            result = downloader.download(ref, out_dir, audio_format, on_progress=on_progress, extra_args=login_args)
-
-        if result.ok:
-            note = "（已存在，跳过）" if result.skipped else ""
-            for f in result.files:
-                console.print(f"[green]✓[/green] {f.name}{note}")
-        else:
+        if not _download_one(ref, out_dir, audio_format, login_args):
             failed += 1
-            console.print(f"[red]✗ {result.failure.value if result.failure else '失败'}[/red]：{result.hint}")
-            if result.message:
-                console.print(f"  [dim]{result.message}[/dim]")
-            for f in result.files:
-                console.print(f"  [yellow]已完成的部分：{f.name}[/yellow]")
-
     console.print(f"保存位置：{out_dir}")
     if failed:
+        raise typer.Exit(code=1)
+
+
+def _fmt_duration(d: float | None) -> str:
+    if d is None:
+        return "?"
+    d = int(d)
+    return f"{d // 60}:{d % 60:02d}" if d < 3600 else f"{d // 3600}:{d % 3600 // 60:02d}:{d % 60:02d}"
+
+
+def _fmt_views(v: int | None) -> str:
+    if v is None:
+        return "?"
+    return f"{v / 10000:.1f}万" if v >= 10000 else str(v)
+
+
+def _print_candidates(ranked, limit: int | None = None) -> None:
+    table = Table(show_lines=False)
+    for col in ("#", "标题", "UP 主", "时长", "播放", "得分"):
+        table.add_column(col, overflow="fold")
+    for i, r in enumerate(ranked[:limit] if limit else ranked, 1):
+        c = r.candidate
+        title = c.title + (f"\n[dim]{'；'.join(r.reasons)}[/dim]" if r.reasons else "")
+        table.add_row(str(i), title, c.uploader, _fmt_duration(c.duration), _fmt_views(c.view_count), f"{r.score:.0f}")
+    console.print(table)
+
+
+@app.command(help="按歌名搜索并自动下载最匹配的音源，例如：bilitune search \"天若有情 A-Lin\"")
+def search(
+    query: Annotated[list[str], typer.Argument(help="歌名，建议加上歌手，例如：天若有情 A-Lin")],
+    pick: Annotated[bool, typer.Option("--pick", "-p", help="列出候选，由我自己选择")] = False,
+    list_only: Annotated[bool, typer.Option("--list", "-l", help="只显示候选，不下载")] = False,
+    limit: Annotated[int, typer.Option("--limit", "-n", min=1, max=20, help="候选数量")] = 5,
+    output: OutputOpt = None,
+    audio_format: FormatOpt = "mp3",
+    guest: GuestOpt = False,
+) -> None:
+    from bilitune import search as search_mod
+
+    q = " ".join(query)
+    out_dir, login_args = _prepare(output, audio_format, guest)
+    with console.status(f"正在 B 站搜索“{q}”…"):
+        res = search_mod.search(q, limit=limit, extra_args=login_args)
+    if res.failure:
+        hint = "B 站暂时限制了搜索请求，请过几分钟再试。" if res.failure is downloader.FailureKind.RATE_LIMITED else ""
+        console.print(f"[red]✗ 搜索失败：{res.failure.value}[/red] {hint}")
+        if res.message:
+            console.print(f"  [dim]{res.message}[/dim]")
+        raise typer.Exit(code=1)
+    if not res.ranked:
+        console.print("[yellow]没有找到结果，换个关键词试试。[/yellow]")
+        raise typer.Exit(code=1)
+
+    if list_only:
+        _print_candidates(res.ranked)
+        return
+    if pick:
+        _print_candidates(res.ranked)
+        n = typer.prompt(f"选择要下载的序号（1-{len(res.ranked)}，0 取消）", type=int, default=1)
+        if not 1 <= n <= len(res.ranked):
+            console.print("已取消。")
+            raise typer.Exit()
+        chosen = res.ranked[n - 1]
+    else:
+        if not res.confident:
+            console.print("[yellow]没有足够匹配的结果，未自动下载。可以加上歌手名重新搜索，或用 --pick 自己选：[/yellow]")
+            _print_candidates(res.ranked)
+            raise typer.Exit(code=1)
+        chosen = res.best
+        c = chosen.candidate
+        console.print(f"自动选择：[bold]{c.title}[/bold]  [dim]{c.uploader} · {_fmt_duration(c.duration)} · {_fmt_views(c.view_count)} 播放[/dim]")
+        others = [r for r in res.ranked[1:3] if r.score >= search_mod.MIN_CONFIDENT_SCORE]
+        if others:
+            console.print("[dim]选错了？用 --pick 自己选。其他候选：" + "；".join(r.candidate.title[:30] for r in others) + "[/dim]")
+
+    ok = _download_one(chosen.candidate.ref, out_dir, audio_format, login_args)
+    console.print(f"保存位置：{out_dir}")
+    if not ok:
         raise typer.Exit(code=1)
 
 
