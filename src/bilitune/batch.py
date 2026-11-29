@@ -43,6 +43,8 @@ class BatchRunner:
         lookahead: int = 3,
         search_gap: float = 1.5,
         rate_limit_backoff: tuple[float, ...] = (30.0, 60.0),
+        download_lock: threading.Lock | None = None,
+        search_lock: threading.Lock | None = None,
         limit: int = 5,
         sleep: Callable[[float], None] = time.sleep,
     ):
@@ -57,6 +59,10 @@ class BatchRunner:
         self.lookahead = lookahead
         self.search_gap = search_gap
         self.rate_limit_backoff = rate_limit_backoff
+        # 多个任务同时存在时（网页界面），共用锁保证全局下载并发 1、搜索串行
+        self.download_lock = download_lock or threading.Lock()
+        self.search_lock = search_lock or threading.Lock()
+        self.progress: downloader.Progress | None = None
         self.limit = limit
         self.sleep = sleep
 
@@ -172,10 +178,14 @@ class BatchRunner:
 
     def _search_one(self, entry: Entry) -> search_mod.SearchResult:
         try:
-            return self.search_fn(entry.query, limit=self.limit, extra_args=self.login_args,
-                                  expected_duration=entry.expected_duration)
+            with self.search_lock:
+                return self.search_fn(entry.query, limit=self.limit, extra_args=self.login_args,
+                                      expected_duration=entry.expected_duration)
         except Exception as exc:  # 不能让后台线程静默死掉，前台会一直等
             return search_mod.SearchResult(entry.query, failure=downloader.FailureKind.UNKNOWN, message=str(exc))
+
+    def _on_progress(self, p: downloader.Progress) -> None:
+        self.progress = downloader.Progress(p.title, p.percent, p.speed, p.eta, p.stage)
 
     def _download_loop(self) -> None:
         while True:
@@ -186,16 +196,22 @@ class BatchRunner:
             if it is None or it.state != "chosen" or not it.video_url:
                 self.finished += 1
                 continue
-            self.store.update(it.id, "downloading")
-            self.downloading = it.video_title or it.raw
             try:
                 ref = parse_video(it.video_url)
-                result = self.download_fn(ref, self.out_dir, self.fmt, extra_args=self.login_args)
+                with self.download_lock:
+                    if self._stop.is_set():
+                        return
+                    self.store.update(it.id, "downloading")
+                    self.downloading = it.video_title or it.raw
+                    self.progress = downloader.Progress()
+                    result = self.download_fn(ref, self.out_dir, self.fmt, extra_args=self.login_args,
+                                              on_progress=self._on_progress)
             except InputError as exc:
                 result = downloader.DownloadResult(None, False, failure=downloader.FailureKind.UNSUPPORTED, message=str(exc))
             except Exception as exc:
                 result = downloader.DownloadResult(None, False, failure=downloader.FailureKind.UNKNOWN, message=str(exc))
             self.downloading = None
+            self.progress = None
             if self._stop.is_set():
                 return  # 中断：保持 downloading，下次打开时恢复为 chosen
             if result.ok:

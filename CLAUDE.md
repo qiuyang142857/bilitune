@@ -7,7 +7,9 @@
 - 登录 = 使用用户自己浏览器中的 B 站登录（yt-dlp --cookies-from-browser / --cookies）。
   不接触密码、不复制/保存/打印 Cookie 内容；settings.json 只记浏览器名或 cookies.txt 路径。
 - 不要：服务器、账号系统、AI API、遥测、Docker、Redis、Electron、前端框架。
-- 本地网页界面（第 5 阶段）只用标准库 http.server + 单个 HTML，仅监听 127.0.0.1。
+- 本地网页界面：标准库 http.server + 单个 HTML（src/bilitune/web/index.html），仅监听 127.0.0.1；
+  所有 API 必须校验 Host 头与启动令牌；不得新增读取任意本地路径的接口。
+- 下载全局并发 1：网页多任务通过 App.download_lock 共享。
 - 网易云 / QQ 音乐 / Spotify 链接导入留到后续版本。
 
 ## 技术

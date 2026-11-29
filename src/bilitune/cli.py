@@ -391,6 +391,20 @@ def playlist(
         raise typer.Exit(code=1)
 
 
+@app.command(help="打开网页界面（在浏览器里操作，不需要命令）")
+def web(
+    port: Annotated[int | None, typer.Option("--port", help="端口（默认 8765 起自动选择）")] = None,
+    no_browser: Annotated[bool, typer.Option("--no-browser", help="不自动打开浏览器")] = False,
+) -> None:
+    from bilitune import webapp
+
+    try:
+        webapp.serve(port, open_browser=not no_browser, echo=console.print)
+    except OSError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1)
+
+
 @app.command(help="查看歌单下载历史")
 def history() -> None:
     from bilitune.store import Store

@@ -85,7 +85,7 @@ class Fakes:
             return s.SearchResult(query, failure=downloader.FailureKind.RATE_LIMITED, message="412")
         return s.SearchResult(query, s.rank(query, CANDS.get(query, [])))
 
-    def download(self, ref, out_dir, fmt, extra_args=None):
+    def download(self, ref, out_dir, fmt, extra_args=None, on_progress=None):
         time.sleep(self.download_delay)
         with self.lock:
             self.downloaded.append(ref.video_id)
@@ -221,7 +221,7 @@ def test_downloads_are_serial(store, tmp_path):
     active, peak = [0], [0]
     lock = threading.Lock()
     f = Fakes()
-    def dl(ref, out_dir, fmt, extra_args=None):
+    def dl(ref, out_dir, fmt, extra_args=None, on_progress=None):
         with lock:
             active[0] += 1
             peak[0] = max(peak[0], active[0])

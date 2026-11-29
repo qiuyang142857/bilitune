@@ -220,3 +220,44 @@
 ## 下一步（第 5 阶段：本地网页 + 双击启动）
 - 标准库 http.server，仅 127.0.0.1，单个 HTML；复用 BatchRunner：网页上点选版本，后台照常预搜索、下载。
 - macOS `.command`、Windows `.bat` 双击启动：首次自动创建虚拟环境并安装依赖，然后打开浏览器。
+
+## 第 5 阶段：本地网页界面 + 双击启动（2026-11-29，已完成）
+
+### 完成内容
+- `bilitune.webapp`：标准库 `ThreadingHTTPServer`，只绑定 127.0.0.1，端口 8765 起自动选择；`bilitune web` 启动并打开浏览器。
+  - 安全：校验 Host 头（防 DNS 重绑定）；每次启动随机令牌嵌入页面，所有 API 需 `X-BiliTune-Token`；CSP、nosniff、no-referrer；
+    请求体上限 4 MB；不提供读取任意本地文件的接口（歌单文件由浏览器读取后上传文本）。
+  - 第二次启动检测到已有实例（/api/ping）时只打开浏览器，不重复启动。
+  - `WebJob`：与终端版 run_choices 相同的选择逻辑，由网页点击驱动；单曲/搜索/歌单统一走 BatchRunner。
+  - 多个任务共用下载锁和搜索锁：**全局下载并发 1**、搜索串行。
+  - 接口：state、submit、upload、jobs/<id>/choose|skip|auto|stop、settings、login、open-folder、shutdown。
+- `web/index.html`：单个文件、原生 JS、中文、深浅色自适应。一个输入框 + 导入歌单文件；选择卡片（推荐标记、扣分原因、
+  回车/数字/S/A 快捷键，焦点自动落在推荐项）；任务进度条与每首状态；设置对话框（下载位置、MP3/M4A、浏览器登录、退出）。
+  文件读取先试 UTF-8，失败按 GB18030 解码。
+- `BiliTune.command`（macOS）：补全 Homebrew PATH；查找 Python 3.11+（避免触发 /usr/bin/python3 的命令行工具安装弹窗）；
+  缺 Python 时弹窗并打开下载页；创建 .venv 并安装（以 pyproject 变化判断是否重装）；每 7 天更新一次 yt-dlp；
+  缺 FFmpeg 且有 Homebrew 时询问是否安装；启动网页。
+- `BiliTune.bat`（Windows）：同等逻辑（py 启动器优先、winget 安装 FFmpeg）、CRLF、延迟变量展开。`.gitattributes` 固定换行符。
+- BatchRunner：新增共享锁参数与下载进度。
+
+### 验证结果
+| 类型 | 结果 |
+|---|---|
+| 离线测试 | 214 通过（新增 17 个网页测试：真实 HTTP 服务 + 假搜索/下载；令牌、Host、ping、仅回环地址、错误请求、单曲自动、`?` 手选、过期选择忽略、上传歌单的选择/跳过/自动/链接直下、停止与续传、同歌单去重、跨任务串行下载、设置校验、登录接口不丢设置、超大请求、下载进度） |
+| 外部程序集成测试 | 3 通过 |
+| B 站 + QQ 音乐联网实测 | 通过网页 API 实测：搜索“侧脸 于果”自动下载；QQ 音乐歌单 11 首（选 1、选 2、跳过、切自动）→ 10 成功 1 跳过；选择后下一首在 0.05 秒内出现；shutdown 正常退出 |
+| 启动器实测 | 在全新副本中以最小 PATH（模拟双击）运行 `BiliTune.command`：约 10 秒完成建环境、安装、启动（本机有 pip 缓存）；第二次运行识别已有实例；最小 PATH 下仍找到 Homebrew 的 FFmpeg |
+| 页面实测 | 无界面 Chrome 截图检查，发现并修复选择卡片显示 “null” 的问题 |
+| 未执行 | 真人点击与键盘操作；缺少 Python 时的弹窗路径（会在用户屏幕弹窗，未触发）；Homebrew 自动安装 FFmpeg 路径；Gatekeeper 拦截流程；**Windows 启动器** |
+
+### 已知问题
+- 没有 Homebrew 的 macOS 用户安装 FFmpeg 仍较难；后续可考虑发布包内附带 FFmpeg（需确认许可证与签名问题）。
+- 从 GitHub 下载 ZIP 后首次双击会被 Gatekeeper 拦截，需要到“隐私与安全性”点“仍要打开”（未签名脚本的系统行为）。
+- 搜索每首约 9 秒，选得很快时会追上预搜索。
+- 网页每 0.8 秒轮询一次状态。
+
+## 下一步建议
+- 发布 v0.1.0（GitHub Release，附更新说明）——需用户授权。
+- 在 Windows 实机验证 `BiliTune.bat`。
+- 考虑提供附带 FFmpeg 的 macOS 发布包。
+- 选择卡片增加“查看更多候选”（搜 10 个）。

@@ -2,7 +2,42 @@
 
 > 免费开源、在你自己电脑上运行的小工具：把你**有权下载**的 B 站视频里的音频保存成 MP3。
 
-⚠️ **开发中**：目前可以用命令下载单个视频、按歌名搜索，或批量下载歌单。网页界面和双击启动会在后续版本提供。
+![BiliTune 网页界面](docs/images/web.png)
+
+在网页里粘贴 B 站链接、QQ 音乐歌单链接，或者直接输入歌名，BiliTune 会在 B 站找到对应的音源并保存成 MP3。
+歌单里的每首歌你只需要点一下选版本（或者按回车选推荐的），搜索和下载都在后台进行。
+
+## 不会用终端也能用：3 步开始（macOS）
+
+1. **安装两个免费组件**（只需一次）
+   - [Python 3](https://www.python.org/downloads/macos/)：下载后双击安装包，一路“继续”。
+   - FFmpeg：见下方[安装 FFmpeg](#安装-ffmpeg)。
+2. **下载 BiliTune**：在本页面点绿色的 **Code → Download ZIP**，解压到任意位置（例如“文稿”）。
+3. **双击 `BiliTune.command`**。第一次会自动准备环境（约 1 分钟），然后浏览器会打开 BiliTune。
+   - 如果提示“无法验证开发者”：打开 **系统设置 → 隐私与安全性**，在页面下方点 **仍要打开**，再双击一次。
+     （较早的 macOS 也可以按住 Control 键点击文件，选“打开”。）
+   - 用完直接关掉弹出的终端窗口，或在网页“设置”里点“退出 BiliTune”。
+
+**Windows**：双击 `BiliTune.bat`，步骤相同（安装 Python 时请勾选 “Add python.exe to PATH”）。⚠️ Windows 启动器尚未实测，遇到问题欢迎反馈。
+
+### 安装 FFmpeg
+- **macOS**：如果已经装了 [Homebrew](https://brew.sh/zh-cn/)，双击 `BiliTune.command` 时会询问是否自动安装 FFmpeg，回答 `Y` 即可；
+  也可以在“终端”里运行 `brew install ffmpeg`。
+- **Windows**：双击 `BiliTune.bat` 时会询问是否用 winget 自动安装。
+- 网页顶部如果出现红色提示“未找到 ffmpeg”，说明还没装好。
+
+### 网页里怎么用
+| 你想做的 | 怎么做 |
+|---|---|
+| 下载一个视频的音频 | 粘贴 B 站链接（App 里“分享 → 复制链接”也可以），点“开始” |
+| 按歌名下载 | 输入“歌名 歌手”，例如 `天若有情 A-Lin`，自动选最合适的版本 |
+| 自己挑版本 | 歌名后面加 `?`，例如 `天若有情 A-Lin?` |
+| 下载 QQ 音乐歌单 | 在 QQ 音乐里“分享 → 复制链接”，粘贴进来（歌单需公开） |
+| 下载自己整理的歌单 | 点“导入歌单文件”，选 .txt 或 .csv（格式见下文） |
+| 改保存位置 / 改成 M4A / 登录 | 右上角“设置” |
+
+选版本时：**回车** = 推荐的，**数字键** = 换一个，**S** = 跳过，**A** = 剩下有把握的自动选。
+中途关掉也没关系，再次导入同一个歌单会从上次的位置继续，已经下好的不会重复下载。
 
 ## 用途限制
 - 只用于你有权下载的内容（例如自己上传的、作者允许下载的）。
@@ -12,21 +47,23 @@
 ## 支持的平台
 | 平台 | 状态 |
 |---|---|
-| macOS（Apple Silicon） | 已实测 |
-| macOS（Intel）、Windows、Linux | 代码兼容，**未实测** |
+| macOS（Apple Silicon） | 已实测（命令行、网页、双击启动） |
+| macOS（Intel）、Linux | 代码兼容，**未实测**（Linux 请用命令行或 `bilitune web`） |
+| Windows | 代码兼容、提供 `BiliTune.bat`，**未实测** |
 
-## 安装（目前需要用一次终端）
+## 用终端安装（开发者 / 喜欢命令行的用户）
 1. 安装 [Python 3.11+](https://www.python.org/downloads/) 和 FFmpeg（macOS：`brew install ffmpeg`）。
 2. 下载本项目（GitHub 页面右上角绿色 **Code → Download ZIP**，解压），在该文件夹里打开终端执行：
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -e .
 .venv/bin/bilitune doctor      # 检查环境，全部显示“正常”即可
+.venv/bin/bilitune web         # 打开网页界面
 ```
 
-## 使用
+## 命令行使用
 
-### 最简单：交互界面
+### 交互界面
 ```bash
 .venv/bin/bilitune
 ```
