@@ -23,7 +23,9 @@
 - yt-dlp 参数、搜索前缀、收藏夹、分 P 行为：先核对已安装版本的 --help 或源码，记录到 docs/ytdlp-notes.md。
 
 ## 平台
-- 已实测：macOS Apple Silicon。Windows / Linux 保持可移植但未实测，文档必须如实标注。
+- 实机：macOS Apple Silicon。CI（.github/workflows/tests.yml）：Windows / macOS / Ubuntu × Python 3.11 / 3.13，
+  另有 Windows BiliTune.bat 启动测试。CI 不访问 B 站。文档必须如实区分“实机使用”与“CI 自动测试”。
+- 跨平台要点：子进程一律 child_env()（PYTHONUTF8）；读写文本显式 encoding；输出重定向时 cli 切换 UTF-8；.bat 用 CRLF。
 
 ## 工作流
 - 虚拟环境：`.venv`（`python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'`）。

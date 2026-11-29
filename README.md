@@ -1,5 +1,7 @@
 # BiliTune
 
+[![tests](https://github.com/qiuyang1415926-hash/bilitune/actions/workflows/tests.yml/badge.svg)](https://github.com/qiuyang1415926-hash/bilitune/actions/workflows/tests.yml)
+
 > 免费开源、在你自己电脑上运行的小工具：把你**有权下载**的 B 站视频里的音频保存成 MP3。
 
 ![BiliTune 网页界面](docs/images/web.png)
@@ -18,7 +20,8 @@
      （较早的 macOS 也可以按住 Control 键点击文件，选“打开”。）
    - 用完直接关掉弹出的终端窗口，或在网页“设置”里点“退出 BiliTune”。
 
-**Windows**：双击 `BiliTune.bat`，步骤相同（安装 Python 时请勾选 “Add python.exe to PATH”）。⚠️ Windows 启动器尚未实测，遇到问题欢迎反馈。
+**Windows**：双击 `BiliTune.bat`，步骤相同（安装 Python 时请勾选 “Add python.exe to PATH”）。
+如果出现蓝色的“Windows 已保护你的电脑”，点“更多信息 → 仍要运行”。
 
 ### 安装 FFmpeg
 - **macOS**：如果已经装了 [Homebrew](https://brew.sh/zh-cn/)，双击 `BiliTune.command` 时会询问是否自动安装 FFmpeg，回答 `Y` 即可；
@@ -47,9 +50,11 @@
 ## 支持的平台
 | 平台 | 状态 |
 |---|---|
-| macOS（Apple Silicon） | 已实测（命令行、网页、双击启动） |
-| macOS（Intel）、Linux | 代码兼容，**未实测**（Linux 请用命令行或 `bilitune web`） |
-| Windows | 代码兼容、提供 `BiliTune.bat`，**未实测** |
+| macOS（Apple Silicon） | 作者实机使用：命令行、网页、双击启动、真实 B 站下载 |
+| Windows 10/11 | 每次提交在 GitHub 的 Windows 测试机上自动运行全部测试和 `BiliTune.bat` 启动测试；**尚未有真人在 Windows 上完整使用过**，欢迎反馈 |
+| Linux、macOS（Intel） | 自动测试通过；请用命令行或 `bilitune web` |
+
+自动测试覆盖 Python 3.11 与 3.13，不访问 B 站（避免给 B 站增加负担），下载链路用本地文件验证。
 
 ## 用终端安装（开发者 / 喜欢命令行的用户）
 1. 安装 [Python 3.11+](https://www.python.org/downloads/) 和 FFmpeg（macOS：`brew install ffmpeg`）。

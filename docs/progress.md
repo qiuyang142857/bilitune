@@ -261,3 +261,29 @@
 - 在 Windows 实机验证 `BiliTune.bat`。
 - 考虑提供附带 FFmpeg 的 macOS 发布包。
 - 选择卡片增加“查看更多候选”（搜 10 个）。
+
+## Windows 支持验证（2026-11-29，已完成）
+
+没有 Windows 实机，改用 GitHub Actions 的 Windows 测试机验证。
+
+### 发现并修复的 Windows 问题
+1. **子进程中文乱码**（会导致真实下载被误判失败）：Windows 管道输出默认用系统代码页（中文系统 GBK），
+   我们按 UTF-8 读取 yt-dlp 输出 → 中文标题与最终文件路径乱码。修复：所有子进程设置 `PYTHONUTF8=1`、`PYTHONIOENCODING=utf-8`。
+   本机是 Python 3.15（默认 UTF-8）所以此前未暴露。
+2. **输出被重定向时打印中文崩溃**（UnicodeEncodeError，cp1252）：CLI 启动时若输出不是终端且非 UTF-8，切换为 UTF-8。
+3. `.bat`：读取用户输入需延迟变量展开；必须 CRLF（`.gitattributes` 固定）；新增 `BILITUNE_NO_BROWSER`。
+4. 测试自身问题：写中文文件未指定编码；Ubuntu 的 /usr/bin 里有 ffmpeg 导致 PATH 假设不成立。
+
+### 新增测试
+- 真实 yt-dlp + FFmpeg 处理中文文件名的本地音频（`--enable-file-urls`，不联网）：验证中文标题、after_move 路径、ffprobe 校验整条链路。
+- 子进程 UTF-8 输出（run 与 stream）；模拟 cp1252 重定向下运行 `bilitune doctor`（已确认去掉修复时该测试失败）。
+
+### 验证结果（CI run 46224116716）
+| 环境 | 结果 |
+|---|---|
+| Windows / Python 3.11、3.13 | 211 通过、6 跳过（仅 POSIX 的假程序测试等）；`bilitune doctor` 全部正常（Chocolatey FFmpeg 9.1） |
+| macOS / Python 3.11、3.13 | 全部通过 |
+| Ubuntu / Python 3.11、3.13 | 全部通过 |
+| Windows `BiliTune.bat` | 中文提示正常显示，自动建环境、安装、启动网页，/api/state 无环境问题，shutdown 后正常退出 |
+| 本机 | 217 通过 |
+| 未执行 | 真人在 Windows 上使用（点击、SmartScreen 提示、winget 安装 FFmpeg、真实 B 站下载）；中文 Windows（CI 为英文系统，代码页 cp1252 而非 GBK，但修复对两者相同） |
