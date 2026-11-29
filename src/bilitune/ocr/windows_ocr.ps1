@@ -26,7 +26,8 @@ try {
   $stream = Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
   $decoder = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
   $bitmap = Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
-  $W = [double]$decoder.PixelWidth; $H = [double]$decoder.PixelHeight
+  # NOTE: PowerShell variable names are case-insensitive, so never reuse these names in loops.
+  $imgW = [double]$decoder.PixelWidth; $imgH = [double]$decoder.PixelHeight
 
   # Prefer Simplified Chinese, then Traditional Chinese, then the user's languages.
   $engine = $null; $langTag = ''
@@ -46,13 +47,13 @@ try {
   $lines = @()
   foreach ($line in $result.Lines) {
     $xs = @(); $ys = @(); $x2 = @(); $y2 = @()
-    foreach ($w in $line.Words) {
-      $r = $w.BoundingRect
+    foreach ($word in $line.Words) {
+      $r = $word.BoundingRect
       $xs += $r.X; $ys += $r.Y; $x2 += $r.X + $r.Width; $y2 += $r.Y + $r.Height
     }
     $minX = ($xs | Measure-Object -Minimum).Minimum; $minY = ($ys | Measure-Object -Minimum).Minimum
     $maxX = ($x2 | Measure-Object -Maximum).Maximum; $maxY = ($y2 | Measure-Object -Maximum).Maximum
-    $lines += @{ text = $line.Text; x = $minX / $W; y = $minY / $H; w = ($maxX - $minX) / $W; h = ($maxY - $minY) / $H }
+    $lines += @{ text = $line.Text; x = $minX / $imgW; y = $minY / $imgH; w = ($maxX - $minX) / $imgW; h = ($maxY - $minY) / $imgH }
   }
   @{ lang = $langTag; lines = $lines } | ConvertTo-Json -Depth 4 -Compress
 } catch {

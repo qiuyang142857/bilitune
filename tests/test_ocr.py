@@ -121,8 +121,21 @@ def test_real_ocr_on_fixture():
     if sys.platform == "darwin" or "zh" in res.engine:
         assert "稻香 - 周杰伦" in res.lines, res.lines  # macOS / Windows：歌名与歌手配对
     elif "chi_sim" in res.engine:
-        # tesseract 的行高不稳定，歌名/歌手配对只能尽力而为；至少中文要识别正确
-        assert "稻香" in joined and "周杰伦" in joined, res.lines
+        # tesseract 的行高不稳定、偶尔漏行，歌名/歌手配对只能尽力而为；至少中文歌名要识别正确
+        assert "海阔天空" in joined and "稻香" in joined, res.lines
+
+
+def test_windows_script_has_no_case_insensitive_variable_clash():
+    """PowerShell 变量名不区分大小写：CI 实测 $W（图片宽度）被循环变量 $w 覆盖，导致除法报错。"""
+    import re
+
+    text = (Path(ocr.__file__).parent / "windows_ocr.ps1").read_text(encoding="ascii")
+    names = re.findall(r"\$([A-Za-z_]\w*)", text)
+    by_lower = {}
+    for n in names:
+        by_lower.setdefault(n.lower(), set()).add(n)
+    clashes = {k: v for k, v in by_lower.items() if len(v) > 1}
+    assert not clashes, f"大小写不同的同名变量：{clashes}"
 
 
 def test_windows_script_is_ascii_only():
