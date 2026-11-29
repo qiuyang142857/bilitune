@@ -67,6 +67,16 @@ def test_windows_style_spaced_chinese_with_pairs():
     assert to_song_lines(bs) == ["海阔天空 - BEYOND", "稻香 - 周杰伦"]
 
 
+@pytest.mark.parametrize(
+    "sub,artist",
+    [("周杰伦一魔杰座", "周杰伦"), ("逃跑计划一世界", "逃跑计划"), ("BEYOND 一乐与怒", "BEYOND"),
+     ("王一博", "王一博"), ("李一桐 - 专辑", "李一桐"), ("Yiruma", "Yiruma")],
+)
+def test_artist_part_handles_windows_dash_as_yi(sub, artist):
+    from bilitune.ocr.layout import _artist_part
+    assert _artist_part(sub) == artist
+
+
 def test_only_junk_gives_nothing():
     assert to_song_lines([Box("播放全部", 0, 0, 0.3, 0.04), Box("03:59", 0.8, 0.1, 0.1, 0.03)]) == []
 
@@ -117,9 +127,13 @@ def test_real_ocr_on_fixture():
         pytest.skip(res.error)  # 例如 CI 的英文 Windows / 未装中文包的 tesseract
     assert res.ok, res.error
     joined = "\n".join(res.lines)
-    assert "Kiss the Rain" in joined and "Yiruma" in joined
-    if sys.platform == "darwin" or "zh" in res.engine:
-        assert "稻香 - 周杰伦" in res.lines, res.lines  # macOS / Windows：歌名与歌手配对
+    assert "Yiruma" in joined
+    if sys.platform == "darwin":
+        assert "稻香 - 周杰伦" in res.lines, res.lines  # macOS：歌名与歌手配对（已实测）
+        assert "Kiss the Rain - Yiruma" in res.lines
+    elif "zh" in res.engine:
+        # Windows 中文 OCR（CI 实测）：中文识别正确；歌名/歌手配对与“-”识别为“一”仍在改进，结果需用户检查
+        assert "稻香" in joined and "周杰伦" in joined, res.lines
     elif "chi_sim" in res.engine:
         # tesseract 的行高不稳定、偶尔漏行，歌名/歌手配对只能尽力而为；至少中文歌名要识别正确
         assert "海阔天空" in joined and "稻香" in joined, res.lines

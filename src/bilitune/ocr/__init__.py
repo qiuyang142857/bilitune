@@ -29,6 +29,7 @@ class OcrResult:
     engine: str = ""
     lines: list[str] = field(default_factory=list)   # 整理后的“歌名 - 歌手”
     raw: list[str] = field(default_factory=list)     # 识别出的原始文字（调试/兜底用）
+    boxes: list[Box] = field(default_factory=list)   # 原始文字块（含位置与字高，用于调整排版规则）
     error: str = ""
 
 
@@ -162,5 +163,5 @@ def recognize(path: Path) -> OcrResult:
     raw = [b.text for b in sorted(boxes, key=lambda b: (round(b.y, 3), b.x))]
     lines = to_song_lines(boxes)
     if not lines:
-        return OcrResult(False, engine, raw=raw, error="没有识别出歌名。请截取歌单列表部分，或换一张更清晰的截图。")
-    return OcrResult(True, engine, lines, raw)
+        return OcrResult(False, engine, raw=raw, boxes=boxes, error="没有识别出歌名。请截取歌单列表部分，或换一张更清晰的截图。")
+    return OcrResult(True, engine, lines, raw, boxes=boxes)

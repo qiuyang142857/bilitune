@@ -427,10 +427,10 @@ def ocr(
     image = image.expanduser()
     with console.status("正在识别截图…"):
         res = ocr_mod.recognize(image)
-    if show_raw and res.raw:
-        console.print("[dim]原始文字：[/dim]")
-        for t in res.raw:
-            console.print(f"  [dim]{t}[/dim]")
+    if show_raw and res.boxes:
+        console.print("[dim]原始文字（y / x / 字高）：[/dim]")
+        for b in sorted(res.boxes, key=lambda b: (round(b.y, 3), b.x)):
+            console.print(f"  {b.y:.3f} {b.x:.3f} h={b.h:.3f}  {b.text}", style="dim", markup=False, highlight=False)
     if not res.ok:
         console.print(f"[red]✗ {res.error}[/red]")
         raise typer.Exit(code=1)

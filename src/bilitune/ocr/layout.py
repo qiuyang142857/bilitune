@@ -75,8 +75,14 @@ def merge_rows(boxes: list[Box]) -> list[Box]:
 
 
 def _artist_part(sub: str) -> str:
-    """“歌手 - 专辑”“歌手 · 专辑”只取歌手。"""
-    return re.split(r"\s*[-–—·•|]\s*", sub, maxsplit=1)[0].strip()
+    """“歌手 - 专辑”“歌手 · 专辑”只取歌手。
+
+    Windows OCR 常把“-”识别成汉字“一”（“周杰伦一魔杰座”）：两边各至少 2 个字时才当作分隔符，
+    避免拆坏“王一博”这类名字。
+    """
+    head = re.split(r"\s*[-–—·•|]\s*", sub, maxsplit=1)[0].strip()
+    m = re.match(rf"^([{_CJK}A-Za-z]{{2,}})\s*一\s*([{_CJK}A-Za-z]{{2,}}.*)$", head)
+    return m.group(1) if m else head
 
 
 def _split_sizes(rows: list[Box]) -> float | None:
