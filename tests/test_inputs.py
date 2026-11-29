@@ -46,6 +46,8 @@ def test_url_strips_tracking_and_keeps_part():
         "https://space.bilibili.com/123/favlist?fid=1",  # 收藏夹不走单视频入口
         "https://www.bilibili.com/video/BV1X24y1A7MU?p=0",
         "https://www.bilibili.com/video/BV1X24y1A7MU?p=abc",
+        "https://天若有情？",          # 全角字符主机名：urlsplit 会抛 ValueError
+        "www.天若有情？.com/video/BV1X24y1A7MU",
     ],
 )
 def test_parse_video_rejects(text):

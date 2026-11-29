@@ -15,6 +15,8 @@ SUPPORTED_BROWSERS = ("chrome", "edge", "safari", "firefox", "brave", "chromium"
 class Settings:
     cookies_browser: str | None = None  # 例如 "chrome"，交给 yt-dlp --cookies-from-browser
     cookies_file: str | None = None     # Netscape 格式 cookies.txt 路径
+    download_dir: str | None = None     # 默认下载目录（None = ~/Music/BiliTune）
+    audio_format: str | None = None     # 默认格式（None = mp3）
 
     @property
     def login_configured(self) -> bool:

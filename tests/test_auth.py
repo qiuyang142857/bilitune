@@ -18,7 +18,8 @@ def isolated_data_dir(tmp_path, monkeypatch):
 def test_settings_roundtrip_and_never_stores_cookie_values(tmp_path):
     settings.save(settings.Settings(cookies_browser="chrome"))
     raw = json.loads(settings.settings_path().read_text())
-    assert raw == {"cookies_browser": "chrome", "cookies_file": None}
+    assert raw["cookies_browser"] == "chrome" and raw["cookies_file"] is None
+    assert not any("SESSDATA" in str(v) for v in raw.values())
     assert settings.load().cookies_browser == "chrome"
 
 

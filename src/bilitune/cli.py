@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from pathlib import Path
 from typing import Annotated
 
@@ -17,7 +18,7 @@ from bilitune.inputs import InputError, parse_video
 app = typer.Typer(
     name="bilitune",
     help="BiliTune：从你有权下载的 B 站视频中提取音频。",
-    no_args_is_help=True,
+    no_args_is_help=False,
     add_completion=False,
     rich_markup_mode="rich",
 )
@@ -30,11 +31,16 @@ def _version_callback(value: bool) -> None:
         raise typer.Exit()
 
 
-@app.callback()
+@app.callback(invoke_without_command=True)
 def _root(
+    ctx: typer.Context,
     version: Annotated[bool, typer.Option("--version", "-V", help="显示版本号", callback=_version_callback, is_eager=True)] = False,
 ) -> None:
-    pass
+    """不带子命令运行时进入中文交互界面。"""
+    if ctx.invoked_subcommand is None:
+        from bilitune import interactive
+
+        interactive.main_loop()
 
 
 @app.command(help="检查运行环境：Python、yt-dlp、FFmpeg、FFprobe 和目录权限。")
@@ -65,22 +71,23 @@ def doctor(
 
 
 OutputOpt = Annotated[Path | None, typer.Option("--output", "-o", help="保存到哪个文件夹（默认 ~/Music/BiliTune）")]
-FormatOpt = Annotated[str, typer.Option("--format", "-f", help="mp3（默认，重新编码）或 m4a（保留 B 站原始 AAC，不重新编码）")]
+FormatOpt = Annotated[str | None, typer.Option("--format", "-f", help="mp3（默认，重新编码）或 m4a（保留 B 站原始 AAC，不重新编码）")]
 GuestOpt = Annotated[bool, typer.Option("--guest", help="本次不使用登录信息")]
 
 
-def _prepare(output: Path | None, audio_format: str, guest: bool) -> tuple[Path, list[str]]:
+def _prepare(output: Path | None, audio_format: str | None, guest: bool) -> tuple[Path, list[str], str]:
+    conf = settings.load()
+    audio_format = audio_format or conf.audio_format or "mp3"
     if audio_format not in downloader.AUDIO_FORMATS:
         console.print(f"[red]不支持的格式：{audio_format}（可选：{'、'.join(downloader.AUDIO_FORMATS)}）[/red]")
         raise typer.Exit(code=2)
-    out_dir = (output or paths.default_download_dir()).expanduser()
-    conf = settings.load()
+    out_dir = (output or (Path(conf.download_dir) if conf.download_dir else paths.default_download_dir())).expanduser()
     login_args = [] if guest else auth.cookie_args(conf)
     if login_args:
         console.print(f"[dim]使用登录信息：{conf.cookies_browser or conf.cookies_file}[/dim]")
     else:
         console.print("[dim]未登录模式。运行 bilitune login chrome 可使用你的账号音质。[/dim]")
-    return out_dir, login_args
+    return out_dir, login_args, audio_format
 
 
 def _download_one(ref, out_dir: Path, audio_format: str, login_args: list[str]) -> bool:
@@ -113,10 +120,10 @@ def _download_one(ref, out_dir: Path, audio_format: str, login_args: list[str]) 
 def get(
     links: Annotated[list[str], typer.Argument(help="B 站视频链接、BV 号或 b23.tv 短链，可写多个")],
     output: OutputOpt = None,
-    audio_format: FormatOpt = "mp3",
+    audio_format: FormatOpt = None,
     guest: GuestOpt = False,
 ) -> None:
-    out_dir, login_args = _prepare(output, audio_format, guest)
+    out_dir, login_args, audio_format = _prepare(output, audio_format, guest)
     refs = []
     failed = 0
     for text in links:
@@ -165,13 +172,13 @@ def search(
     list_only: Annotated[bool, typer.Option("--list", "-l", help="只显示候选，不下载")] = False,
     limit: Annotated[int, typer.Option("--limit", "-n", min=1, max=20, help="候选数量")] = 5,
     output: OutputOpt = None,
-    audio_format: FormatOpt = "mp3",
+    audio_format: FormatOpt = None,
     guest: GuestOpt = False,
 ) -> None:
     from bilitune import search as search_mod
 
     q = " ".join(query)
-    out_dir, login_args = _prepare(output, audio_format, guest)
+    out_dir, login_args, audio_format = _prepare(output, audio_format, guest)
     with console.status(f"正在 B 站搜索“{q}”…"):
         res = search_mod.search(q, limit=limit, extra_args=login_args)
     if res.failure:
@@ -204,7 +211,7 @@ def search(
         console.print(f"自动选择：[bold]{c.title}[/bold]  [dim]{c.uploader} · {_fmt_duration(c.duration)} · {_fmt_views(c.view_count)} 播放[/dim]")
         others = [r for r in res.ranked[1:3] if r.score >= search_mod.MIN_CONFIDENT_SCORE]
         if others:
-            console.print("[dim]选错了？用 --pick 自己选。其他候选：" + "；".join(r.candidate.title[:30] for r in others) + "[/dim]")
+            console.print("[dim]选错了？在歌名后加 ? 可以自己选（命令行用 --pick）。其他候选：" + "；".join(r.candidate.title[:30] for r in others) + "[/dim]")
 
     ok = _download_one(chosen.candidate.ref, out_dir, audio_format, login_args)
     console.print(f"保存位置：{out_dir}")
@@ -305,13 +312,13 @@ def playlist(
     retry: Annotated[bool, typer.Option("--retry", help="重新处理上次失败或跳过的歌")] = False,
     show: Annotated[int, typer.Option("--show", min=1, max=10, help="每首显示几个候选")] = 3,
     output: OutputOpt = None,
-    audio_format: FormatOpt = "mp3",
+    audio_format: FormatOpt = None,
     guest: GuestOpt = False,
 ) -> None:
     from bilitune import batch, playlist as pl, qqmusic
     from bilitune.store import Store
 
-    out_dir, login_args = _prepare(output, audio_format, guest)
+    out_dir, login_args, audio_format = _prepare(output, audio_format, guest)
     try:
         if pl.is_favlist(source):
             with console.status("正在读取收藏夹…"):
@@ -412,14 +419,15 @@ def login(
 ) -> None:
     conf = settings.load()
     if logout:
-        settings.save(settings.Settings())
+        settings.save(dataclasses.replace(conf, cookies_browser=None, cookies_file=None))
         console.print("已取消登录设置。BiliTune 从未保存你的 Cookie，浏览器里的登录不受影响。")
         return
     if browser or cookies:
         if browser and browser.lower() not in settings.SUPPORTED_BROWSERS:
             console.print(f"[red]不支持的浏览器：{browser}（可选：{'、'.join(settings.SUPPORTED_BROWSERS)}）[/red]")
             raise typer.Exit(code=2)
-        conf = settings.Settings(
+        conf = dataclasses.replace(
+            conf,
             cookies_browser=browser.lower() if browser and not cookies else None,
             cookies_file=str(cookies.expanduser().resolve()) if cookies else None,
         )

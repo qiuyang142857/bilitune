@@ -13,6 +13,22 @@ _VIDEO_HOSTS = {"bilibili.com", "www.bilibili.com", "m.bilibili.com"}
 SHORT_HOSTS = {"b23.tv", "www.b23.tv", "bili2233.cn"}
 
 
+def safe_split(url: str) -> urllib.parse.SplitResult | None:
+    """urlsplit 遇到全角字符等非法主机名会抛 ValueError；用户输入一律走这里。"""
+    try:
+        return urllib.parse.urlsplit(url)
+    except ValueError:
+        return None
+
+
+def host_of(url: str) -> str:
+    parts = safe_split(url if "://" in url else "https://" + url)
+    try:
+        return (parts.hostname or "").lower() if parts else ""
+    except ValueError:
+        return ""
+
+
 class InputError(ValueError):
     """用户输入无法识别。message 为中文，可直接展示。"""
 
@@ -63,8 +79,10 @@ def parse_video(text: str, resolve_short=None) -> VideoRef:
         raise InputError(f"无法识别的输入：{s}（请粘贴 B 站视频链接或 BV 号）")
 
     url = s if "://" in s else "https://" + s
-    parsed = urllib.parse.urlsplit(url)
-    host = (parsed.hostname or "").lower()
+    parsed = safe_split(url)
+    if parsed is None:
+        raise InputError(f"无法识别的链接：{s}")
+    host = host_of(url)
 
     if host in SHORT_HOSTS:
         resolver = resolve_short or resolve_short_url

@@ -25,6 +25,15 @@ python3 -m venv .venv
 ```
 
 ## 使用
+
+### 最简单：交互界面
+```bash
+.venv/bin/bilitune
+```
+然后直接粘贴 B 站链接、QQ 音乐歌单链接、收藏夹链接，或者把歌单文件拖进窗口，或者输入歌名，回车即可。
+歌名后面加 `?` 可以自己选版本；输入 `?` 打开菜单（下载位置、MP3/M4A、登录、历史）；`q` 退出。
+
+### 命令行
 ```bash
 # 粘贴 B 站链接或 BV 号，可一次写多个
 .venv/bin/bilitune get "https://www.bilibili.com/video/BV1X24y1A7MU"

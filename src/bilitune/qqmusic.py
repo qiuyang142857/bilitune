@@ -8,10 +8,10 @@ from __future__ import annotations
 
 import json
 import re
-import urllib.parse
 import urllib.request
 from typing import Callable
 
+from bilitune.inputs import host_of, safe_split
 from bilitune.playlist import Entry, PlaylistError
 
 _UA = "Mozilla/5.0"
@@ -28,7 +28,10 @@ _ID_PATTERNS = [
 
 
 def is_qq_link(text: str) -> bool:
-    host = (urllib.parse.urlsplit(text.strip()).hostname or "").lower()
+    t = text.strip()
+    if "://" not in t:
+        return False
+    host = host_of(t)
     return host == "y.qq.com" or host.endswith(".y.qq.com")
 
 
@@ -47,10 +50,11 @@ def _default_fetch(url: str, referer: str | None = None, timeout: float = 15) ->
 
 def playlist_id(url: str, fetch: Callable = _default_fetch) -> str:
     u = url.strip()
-    host = (urllib.parse.urlsplit(u).hostname or "").lower()
-    if _SHORT_HOST_RE.match(host) and "/u" in urllib.parse.urlsplit(u).path:
+    host = host_of(u)
+    parts = safe_split(u)
+    if _SHORT_HOST_RE.match(host) and parts and "/u" in parts.path:
         final, _ = fetch(u)  # 分享短链会 302 跳转到详情页
-        final_host = (urllib.parse.urlsplit(final).hostname or "").lower()
+        final_host = host_of(final)
         if not (final_host == "y.qq.com" or final_host.endswith(".qq.com")):
             raise PlaylistError("短链没有跳转到 QQ 音乐页面")
         u = final
