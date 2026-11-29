@@ -53,8 +53,10 @@ if errorlevel 1 (
   )
 )
 
-rem 5. 打开网页界面
-".venv\Scripts\bilitune.exe" web
+rem 5. 打开网页界面（关闭这个窗口即退出）
+set "ARGS="
+if defined BILITUNE_NO_BROWSER set "ARGS=--no-browser"
+".venv\Scripts\bilitune.exe" web %ARGS%
 pause
 exit /b 0
 

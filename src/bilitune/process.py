@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -13,6 +14,18 @@ from dataclasses import dataclass
 # 忽略用户/系统的全局 yt-dlp 配置文件，保证行为可预测。
 # 参数名已在 yt-dlp 2026.11.23 的 --help 中核对。
 YTDLP_BASE_ARGS: tuple[str, ...] = ("--ignore-config", "--color", "never")
+
+
+def child_env() -> dict[str, str]:
+    """子进程环境：强制 Python 子进程（yt-dlp 等）用 UTF-8 输出。
+
+    Windows 上管道输出默认使用系统代码页（中文系统为 GBK），而我们按 UTF-8 读取，
+    会导致中文标题和文件路径乱码、最终文件判定失败。Python 3.15 起默认 UTF-8，3.11–3.14 需要显式设置。
+    """
+    env = dict(os.environ)
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
+    return env
 
 
 @dataclass(frozen=True)
@@ -48,6 +61,7 @@ def run(args: list[str], timeout: float = 30) -> ProcessResult:
             errors="replace",
             timeout=timeout,
             stdin=subprocess.DEVNULL,
+            env=child_env(),
         )
     except FileNotFoundError:
         return ProcessResult(targs, None, error=f"找不到程序：{targs[0]}")
@@ -82,6 +96,7 @@ def stream(args: list[str], on_line=None, keep_lines: int = 200) -> ProcessResul
             encoding="utf-8",
             errors="replace",
             bufsize=1,
+            env=child_env(),
         )
     except FileNotFoundError:
         return ProcessResult(targs, None, error=f"找不到程序：{targs[0]}")

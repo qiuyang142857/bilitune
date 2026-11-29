@@ -42,3 +42,14 @@ def test_ytdlp_command_uses_current_interpreter_and_ignores_config():
     assert cmd[:3] == [sys.executable, "-m", "yt_dlp"]
     assert "--ignore-config" in cmd
     assert cmd[-1] == "--version"
+
+
+def test_child_python_output_is_utf8_on_every_platform():
+    """Windows 中文系统下子进程默认按 GBK 输出；必须强制 UTF-8，否则歌名和文件路径会乱码。"""
+    code = "import sys; print('天若有情 [BV1X24y1A7MU].mp3'); print(sys.stdout.encoding)"
+    for fn in (process.run, process.stream):
+        res = fn([sys.executable, "-c", code]) if fn is process.run else fn([sys.executable, "-c", code], None)
+        assert res.ok
+        lines = res.stdout.strip().splitlines()
+        assert lines[0] == "天若有情 [BV1X24y1A7MU].mp3"
+        assert lines[1].lower().replace("-", "") == "utf8"

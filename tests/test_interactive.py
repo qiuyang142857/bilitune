@@ -39,6 +39,9 @@ def test_classify_never_touches_network(monkeypatch):
 
 @pytest.mark.parametrize("style", ["plain", "escaped", "single", "double"])
 def test_dragged_file_paths(tmp_path, style):
+    import sys
+    if style == "escaped" and sys.platform == "win32":
+        pytest.skip("反斜杠转义空格是 macOS 终端的拖入格式；Windows 用引号")
     f = tmp_path / "my lists" / "歌 单.txt"
     f.parent.mkdir()
     f.write_text("后来 - 刘若英\n")
