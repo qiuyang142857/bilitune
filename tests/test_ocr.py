@@ -1,0 +1,120 @@
+import json
+import shutil
+import sys
+from pathlib import Path
+
+import pytest
+
+from bilitune import ocr
+from bilitune.ocr.layout import Box, clean_text, is_junk, to_song_lines
+
+FIX = Path(__file__).parent / "fixtures"
+
+
+def boxes_from_fixture():
+    return [Box(o["text"], o["x"], o["y"], o["w"], o["h"]) for o in json.loads((FIX / "ocr_boxes_macos.json").read_text(encoding="utf-8"))]
+
+
+def test_real_macos_output_becomes_song_list():
+    """2026-11-29 macOS Vision 对 fixtures/playlist_screenshot.png 的真实输出（含识别错字“夜空中最亮星”）。"""
+    assert to_song_lines(boxes_from_fixture()) == [
+        "海阔天空 - BEYOND", "稻香 - 周杰伦", "Kiss the Rain - Yiruma", "起风了 - 买辣椒也用券", "夜空中最亮星 - 逃跑计划",
+    ]
+
+
+@pytest.mark.parametrize(
+    "raw,clean",
+    [
+        ("海 阔 天 空", "海阔天空"),                 # Windows OCR 在汉字间插空格
+        ("Kiss the Rain", "Kiss the Rain"),         # 英文空格保留
+        ("SQ］买辣椒也用券", "买辣椒也用券"),           # 音质标记
+        ("VIP BEYOND - 乐与怒", "BEYOND - 乐与怒"),
+        ("稻香 03:43", "稻香"),
+    ],
+)
+def test_clean_text(raw, clean):
+    assert clean_text(raw) == clean
+
+
+@pytest.mark.parametrize("t", ["03:59", "1", "▶ 播放全部", "共5首", "共 32 首", "VIP", "SQ", "随机播放", "·"])
+def test_junk(t):
+    assert is_junk(clean_text(t)) or clean_text(t) == ""
+
+
+def test_single_size_list_keeps_each_line():
+    """一行一首（“歌名 - 歌手”同字号）的列表：不配对。"""
+    bs = [Box(f"歌{i} - 歌手{i}", 0.1, 0.1 * i, 0.5, 0.04) for i in range(1, 6)]
+    assert to_song_lines(bs) == [f"歌{i} - 歌手{i}" for i in range(1, 6)]
+
+
+def test_title_and_artist_on_same_row_are_joined():
+    bs = [Box("后来", 0.1, 0.2, 0.2, 0.04), Box("刘若英", 0.5, 0.205, 0.2, 0.035), Box("05:40", 0.85, 0.2, 0.1, 0.03),
+          Box("稻香", 0.1, 0.3, 0.2, 0.04), Box("周杰伦", 0.5, 0.305, 0.2, 0.035)]
+    assert to_song_lines(bs) == ["后来 - 刘若英", "稻香 - 周杰伦"]
+
+
+def test_close_fragments_on_same_row_join_with_space():
+    bs = [Box("Kiss the", 0.1, 0.2, 0.15, 0.04), Box("Rain", 0.26, 0.2, 0.08, 0.04)]
+    assert to_song_lines(bs) == ["Kiss the Rain"]
+
+
+def test_windows_style_spaced_chinese_with_pairs():
+    bs = [Box("海 阔 天 空", 0.1, 0.10, 0.3, 0.05), Box("BEYOND - 乐 与 怒", 0.1, 0.16, 0.4, 0.035),
+          Box("稻 香", 0.1, 0.25, 0.2, 0.05), Box("周 杰 伦", 0.1, 0.31, 0.2, 0.035)]
+    assert to_song_lines(bs) == ["海阔天空 - BEYOND", "稻香 - 周杰伦"]
+
+
+def test_only_junk_gives_nothing():
+    assert to_song_lines([Box("播放全部", 0, 0, 0.3, 0.04), Box("03:59", 0.8, 0.1, 0.1, 0.03)]) == []
+
+
+def test_parse_tesseract_tsv():
+    head = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext"
+    rows = [head,
+            "1\t1\t0\t0\t0\t0\t0\t0\t1000\t2000\t-1\t",
+            "5\t1\t1\t1\t1\t1\t100\t200\t80\t40\t95\tKiss",
+            "5\t1\t1\t1\t1\t2\t190\t200\t60\t40\t95\tthe",
+            "5\t1\t1\t1\t2\t1\t100\t260\t120\t25\t90\tYiruma",
+            "5\t1\t1\t1\t3\t1\t100\t300\t50\t25\t90\t "]
+    bs = ocr.parse_tesseract_tsv("\n".join(rows))
+    assert [b.text for b in bs] == ["Kiss the", "Yiruma"]
+    assert bs[0].x == pytest.approx(0.1) and bs[0].h == pytest.approx(0.02)
+    assert ocr.parse_tesseract_tsv("garbage") == []
+
+
+@pytest.mark.parametrize(
+    "head,ok",
+    [(b"\x89PNG\r\n\x1a\n" + b"\0" * 8, True), (b"\xff\xd8\xff\xe0" + b"\0" * 12, True), (b"GIF89a" + b"\0" * 10, True),
+     (b"\0\0\0\x18ftypheic" + b"\0" * 4, True), (b"RIFF\0\0\0\0WEBPVP8 ", True), (b"not an image....", False), (b"", False)],
+)
+def test_looks_like_image(head, ok):
+    assert ocr.looks_like_image(head) is ok
+
+
+def test_recognize_rejects_bad_files(tmp_path):
+    assert "找不到" in ocr.recognize(tmp_path / "nope.png").error
+    fake = tmp_path / "fake.png"
+    fake.write_bytes(b"not an image at all")
+    assert "不是图片" in ocr.recognize(fake).error
+
+
+def _ocr_ready() -> bool:
+    ok, _ = ocr.available()
+    if sys.platform.startswith("linux"):
+        return ok and bool(shutil.which("tesseract"))
+    return ok
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not _ocr_ready(), reason="本机没有可用的系统文字识别")
+def test_real_ocr_on_fixture():
+    """集成：用本机系统文字识别处理测试截图。"""
+    res = ocr.recognize(FIX / "playlist_screenshot.png")
+    if not res.ok and ("中文语言包" in res.error or "识别语言" in res.error):
+        pytest.skip(res.error)  # 例如 CI 的英文 Windows / 未装中文包的 tesseract
+    assert res.ok, res.error
+    joined = "\n".join(res.lines)
+    assert "Kiss the Rain" in joined and "Yiruma" in joined
+    chinese_engine = sys.platform == "darwin" or "zh" in res.engine or "chi_sim" in res.engine
+    if chinese_engine:
+        assert "稻香 - 周杰伦" in res.lines, res.lines

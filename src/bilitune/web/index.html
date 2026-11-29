@@ -40,6 +40,7 @@ h1{font-size:32px;line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:80
 .lbl{display:block;font-size:13.5px;color:var(--deck-muted);margin:0 0 6px}
 textarea{width:100%;min-height:64px;resize:vertical;padding:14px 16px;border-radius:12px;border:0;background:#fff;color:#15191c;font-size:17px;line-height:1.5}
 textarea::placeholder{color:#7a8580}
+textarea.drop{outline:3px dashed var(--pick);outline-offset:3px}
 .controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
 .go{background:var(--pick);color:var(--pick-ink);border-color:var(--pick);font-weight:700;padding:9px 26px}
 .go:hover{border-color:#fff}
@@ -128,7 +129,7 @@ input[type=text],select{width:100%;font-size:16px;padding:10px 12px;border-radiu
     </div>
     <div class="chips" id="chips"></div>
     <label for="input" class="lbl">粘贴链接、歌单，或输入歌名</label>
-    <textarea id="input" rows="2" placeholder="例如：天若有情 A-Lin　·　B 站视频链接　·　QQ 音乐 / 网易云音乐歌单链接　·　一次粘贴多行歌名"></textarea>
+    <textarea id="input" rows="2" placeholder="例如：天若有情 A-Lin　·　B 站视频链接　·　QQ 音乐 / 网易云音乐歌单链接　·　一次粘贴多行歌名　·　直接粘贴歌单截图"></textarea>
     <div class="controls">
       <button class="go" id="btn-go">开始</button>
       <div class="seg" role="group" aria-label="怎么选版本">
@@ -136,8 +137,10 @@ input[type=text],select{width:100%;font-size:16px;padding:10px 12px;border-radiu
         <button id="mode-pick" aria-pressed="false">每首我来挑</button>
       </div>
       <span class="spacer"></span>
+      <button class="ghost" id="btn-ocr" title="截图里的歌名会填进输入框，检查后再点“开始”">从截图识别</button>
       <button class="ghost" id="btn-file">导入歌单文件</button>
       <input type="file" id="file" accept=".txt,.csv,.tsv,text/plain,text/csv" hidden>
+      <input type="file" id="shot" accept="image/*" hidden>
     </div>
     <div class="hint" id="mode-hint"></div>
     <div class="msg" id="msg" role="status" aria-live="polite"></div>
@@ -153,7 +156,7 @@ input[type=text],select{width:100%;font-size:16px;padding:10px 12px;border-radiu
     <div class="steps">
       <div class="step"><b>一首歌</b><p>输入“歌名 歌手”，在 B 站找最合适的版本。</p><button class="ex" data-ex="天若有情 A-Lin">天若有情 A-Lin</button></div>
       <div class="step"><b>一个 B 站视频</b><p>粘贴视频链接或 BV 号，只保存音频。</p><button class="ex" data-ex="https://www.bilibili.com/video/BV1X24y1A7MU">BV1X24y1A7MU</button></div>
-      <div class="step"><b>一整个歌单</b><p>QQ 音乐、网易云音乐的分享链接，或多行歌名。</p><button class="ex" data-ex="后来 - 刘若英&#10;稻香 - 周杰伦&#10;起风了 - 买辣椒也用券">三首歌的示例歌单</button></div>
+      <div class="step"><b>一整个歌单</b><p>QQ 音乐、网易云音乐的分享链接、多行歌名，或者任何 App 的歌单截图（点“从截图识别”或直接粘贴图片）。</p><button class="ex" data-ex="后来 - 刘若英&#10;稻香 - 周杰伦&#10;起风了 - 买辣椒也用券">三首歌的示例歌单</button></div>
     </div>
     <p class="note">只下载你有权下载的内容。转成 MP3 不会让音质变好；登录 B 站后可使用你的账号本来就有的音质。</p>
   </section>
@@ -244,6 +247,7 @@ function render() {
     el("span", {}, s.audio_format.toUpperCase()),
     el("span", {}, s.login ? "已登录（" + s.login + "）" : "未登录"));
   $("banners").replaceChildren(...state.env_problems.map((p) => el("div", { class: "banner" }, p)));
+  if (state.ocr) $("btn-ocr").title = state.ocr.available ? `用${state.ocr.engine}识别截图里的歌名，检查后再点“开始”` : "这台电脑没有可用的文字识别功能";
   renderChoice();
   renderJobs();
 }
@@ -359,6 +363,42 @@ async function upload(file) {
   $("file").value = "";
 }
 
+// ---- 截图识别：图片只发给本机的 BiliTune，由系统自带的文字识别处理 ----
+async function imageToBase64(file) {
+  let blob = file;
+  try {  // 很宽的图按宽度缩到 2400px（长截图不按高度缩，否则字太小）
+    const bmp = await createImageBitmap(file);
+    if (bmp.width > 2400 || file.size > 8 * 1024 * 1024) {
+      const scale = Math.min(1, 2400 / bmp.width);
+      const c = document.createElement("canvas");
+      c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+      c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+      blob = await new Promise((ok) => c.toBlob(ok, "image/png"));
+    }
+  } catch (e) { /* 浏览器解不了的格式（如部分 HEIC）原样上传，交给系统识别 */ }
+  if (blob.size > 12 * 1024 * 1024) throw new Error("图片太大（上限 12 MB），请截短一点");
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+async function recognizeShot(file) {
+  if (!file || !file.type.startsWith("image/")) return;
+  if (state && state.ocr && !state.ocr.available) return setMsg("这台电脑没有可用的文字识别功能（Linux 需要安装 tesseract 和中文语言包）", true);
+  setMsg("正在识别截图…");
+  $("btn-ocr").disabled = true;
+  try {
+    const r = await api("/api/ocr", { filename: file.name || "screenshot.png", data: await imageToBase64(file) });
+    const box = $("input");
+    const prev = box.value.trim();
+    box.value = (prev ? prev + "\n" : "") + r.lines.join("\n");
+    box.style.height = Math.min(360, 40 + 27 * box.value.split("\n").length) + "px";
+    box.focus();
+    setMsg(`识别出 ${r.lines.length} 首（${r.engine}）。请检查歌名，有错字直接改，然后点“开始”。`);
+  } catch (e) { setMsg(e.message, true); }
+  finally { $("btn-ocr").disabled = false; $("shot").value = ""; }
+}
+
 function openSettings() {
   const s = state.settings;
   $("dir").value = s.download_dir;
@@ -390,6 +430,23 @@ $("input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shif
 $("mode-auto").onclick = () => setMode("auto");
 $("mode-pick").onclick = () => setMode("pick");
 $("btn-file").onclick = () => $("file").click();
+$("btn-ocr").onclick = () => $("shot").click();
+$("shot").onchange = (e) => recognizeShot(e.target.files[0]);
+document.addEventListener("paste", (e) => {  // 直接粘贴截图（⌘V / Ctrl+V）
+  const item = [...(e.clipboardData ? e.clipboardData.items : [])].find((i) => i.type.startsWith("image/"));
+  if (!item) return;
+  e.preventDefault();
+  recognizeShot(item.getAsFile());
+});
+$("input").addEventListener("dragover", (e) => { e.preventDefault(); $("input").classList.add("drop"); });
+$("input").addEventListener("dragleave", () => $("input").classList.remove("drop"));
+$("input").addEventListener("drop", (e) => {
+  const f = e.dataTransfer && e.dataTransfer.files[0];
+  $("input").classList.remove("drop");
+  if (!f) return;
+  e.preventDefault();
+  if (f.type.startsWith("image/")) recognizeShot(f); else upload(f);
+});
 $("file").onchange = (e) => upload(e.target.files[0]);
 $("btn-folder").onclick = () => api("/api/open-folder", {}).catch((e) => setMsg(e.message, true));
 $("btn-settings").onclick = openSettings;

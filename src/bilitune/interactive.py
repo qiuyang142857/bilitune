@@ -21,15 +21,16 @@ from bilitune import downloader, environment, paths, playlist as pl, settings, s
 from bilitune.inputs import SHORT_HOSTS, InputError, host_of, parse_video
 
 PLAYLIST_SUFFIXES = (".txt", ".csv", ".tsv")
+IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".heic", ".bmp", ".gif", ".tif", ".tiff", ".webp")
 
 
 @dataclass(frozen=True)
 class Action:
-    kind: str            # "videos" | "playlist" | "lines" | "search" | "pick" | "menu" | "quit" | "empty"
+    kind: str            # "videos" | "playlist" | "image" | "lines" | "search" | "pick" | "menu" | "quit" | "empty"
     value: object = None
 
 
-def _as_path(text: str) -> Path | None:
+def _as_path(text: str, suffixes: tuple[str, ...] = PLAYLIST_SUFFIXES) -> Path | None:
     """识别拖入终端的文件路径：可能带引号，或用反斜杠转义空格（macOS 终端）。"""
     t = text.strip()
     candidates = [t]
@@ -44,7 +45,7 @@ def _as_path(text: str) -> Path | None:
         if not c:
             continue
         p = Path(c).expanduser()
-        if p.suffix.lower() in PLAYLIST_SUFFIXES and p.is_file():
+        if p.suffix.lower() in suffixes and p.is_file():
             return p
     return None
 
@@ -79,6 +80,8 @@ def classify(text: str) -> Action:
         return Action("playlist", url)
     if path := _as_path(t):
         return Action("playlist", str(path))
+    if path := _as_path(t, IMAGE_SUFFIXES):  # 拖入的歌单截图
+        return Action("image", str(path))
     # 一个或多个视频（空格/逗号分隔）
     pieces = [p for p in re.split(r"[\s,，]+", t) if p]
     if pieces and all(_is_video(p) for p in pieces):
@@ -178,9 +181,29 @@ HELP_TEXT = """
   • 歌名后面加 ?，例如 “天若有情 A-Lin?” —— 列出候选，自己选
   • QQ 音乐 / 网易云音乐歌单分享链接（或 App 复制的分享文字）、B 站公开收藏夹链接 —— 批量下载
   • 歌单文件：把 .txt / .csv 文件拖进这个窗口，然后回车
+  • 歌单截图：把截图文件拖进这个窗口，会识别出歌名（系统自带识别，不联网）
 [bold]歌单选择时：[/bold] 回车=推荐  数字=换一个  s=跳过  a=剩下自动  q=退出
 [bold]中途退出：[/bold] 再次导入同一个歌单会从上次的位置继续。
 """
+
+
+def _ocr_then_download(console, image: Path, input_fn) -> None:
+    from bilitune import cli
+    from bilitune import ocr as ocr_mod
+
+    with console.status("正在识别截图…"):
+        res = ocr_mod.recognize(image)
+    if not res.ok:
+        console.print(f"[red]✗ {res.error}[/red]")
+        return
+    console.print(f"识别出 [bold]{len(res.lines)}[/bold] 首（{res.engine}）：")
+    for i, line in enumerate(res.lines, 1):
+        console.print(f"  {i:>2}. {line}")
+    saved = cli.save_ocr_lines(image, res.lines)
+    console.print(f"[dim]有错字的话，可以修改这个文件后把它拖进来：{saved}[/dim]")
+    ans = input_fn("现在开始下载这些歌吗？[Y/n] ").strip().lower()
+    if ans in ("", "y", "yes", "是", "好"):
+        _call(cli.playlist, source=str(saved), auto=False, retry=False, show=3, output=None, audio_format=None, guest=False)
 
 
 def main_loop(input_fn: Callable[[str], str] = input) -> None:
@@ -219,6 +242,8 @@ def main_loop(input_fn: Callable[[str], str] = input) -> None:
             _call(cli.get, links=act.value, output=None, audio_format=None, guest=False)
         elif act.kind == "playlist":
             _call(cli.playlist, source=act.value, auto=False, retry=False, show=3, output=None, audio_format=None, guest=False)
+        elif act.kind == "image":
+            _ocr_then_download(console, Path(act.value), input_fn)
         elif act.kind == "lines":
             console.print("[yellow]终端里一次只能输入一行。多首歌请存成 .txt 文件拖进来，或使用网页界面（bilitune web）直接粘贴。[/yellow]")
         elif act.kind in ("search", "pick"):

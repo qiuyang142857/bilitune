@@ -25,7 +25,7 @@ bilitune = "bilitune.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-bilitune = ["web/*.html"]
+bilitune = ["web/*.html", "ocr/*.js", "ocr/*.ps1"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

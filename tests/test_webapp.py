@@ -290,3 +290,32 @@ def test_pasted_app_copy_is_cleaned(server):
     _, r = req(port, "/api/submit", {"text": "播放全部\n1. 后来 - 刘若英  05:40\n2. 稻香 - 周杰伦 VIP\n", "mode": "auto"}, token=app.token)
     j = wait_for(lambda: (x := job_state(port, app.token, r["job"]))["state"] == "finished" and x)
     assert [i["raw"] for i in j["items"]] == ["后来 - 刘若英", "稻香 - 周杰伦"]
+
+
+def test_ocr_endpoint(server, monkeypatch):
+    import base64
+
+    from bilitune import ocr as ocr_mod
+
+    app, port, _ = server
+    seen = []
+
+    def fake_recognize(path):
+        seen.append(path)
+        assert path.exists()
+        return ocr_mod.OcrResult(True, "假识别", ["后来 - 刘若英"], ["后来", "刘若英"])
+
+    monkeypatch.setattr(ocr_mod, "recognize", fake_recognize)
+    png = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"x" * 100).decode()
+    code, body = req(port, "/api/ocr", {"filename": "截图.png", "data": png}, token=app.token)
+    assert code == 200 and body["lines"] == ["后来 - 刘若英"] and body["engine"] == "假识别"
+    assert not seen[0].exists()  # 临时文件已删除
+    assert req(port, "/api/ocr", {"filename": "a.png", "data": "!!!"}, token=app.token)[0] == 400
+    assert req(port, "/api/ocr", {"filename": "a.png", "data": ""}, token=app.token)[0] == 400
+    assert req(port, "/api/ocr", {"data": png})[0] == 403  # 无令牌
+
+
+def test_state_reports_ocr_availability(server):
+    app, port, _ = server
+    _, st = req(port, "/api/state", token=app.token)
+    assert set(st["ocr"]) == {"available", "engine"}

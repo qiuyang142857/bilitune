@@ -404,6 +404,45 @@ def web(
         raise typer.Exit(code=1)
 
 
+def save_ocr_lines(image: Path, lines: list[str]) -> Path:
+    """把识别结果存成歌单 TXT（数据目录/ocr/），用户可以先修改再下载；同一张图得到同一个文件，便于续传。"""
+    import hashlib
+
+    digest = hashlib.sha1("\n".join(lines).encode("utf-8")).hexdigest()[:8]
+    target = paths.data_dir() / "ocr" / f"{image.stem}-{digest}.txt"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("# 从截图识别（可修改后重新导入）：" + image.name + "\n" + "\n".join(lines) + "\n", encoding="utf-8")
+    return target
+
+
+@app.command(help="从歌单截图里识别歌名（系统自带文字识别，不联网），例如：bilitune ocr 截图.png")
+def ocr(
+    image: Annotated[Path, typer.Argument(help="截图文件（PNG / JPG 等）")],
+    download: Annotated[bool, typer.Option("--download", "-d", help="识别后直接按歌单下载")] = False,
+    auto: Annotated[bool, typer.Option("--auto", help="和 --download 一起用：有把握的自动选")] = False,
+    show_raw: Annotated[bool, typer.Option("--raw", help="同时显示识别出的原始文字")] = False,
+) -> None:
+    from bilitune import ocr as ocr_mod
+
+    image = image.expanduser()
+    with console.status("正在识别截图…"):
+        res = ocr_mod.recognize(image)
+    if show_raw and res.raw:
+        console.print("[dim]原始文字：[/dim]")
+        for t in res.raw:
+            console.print(f"  [dim]{t}[/dim]")
+    if not res.ok:
+        console.print(f"[red]✗ {res.error}[/red]")
+        raise typer.Exit(code=1)
+    console.print(f"识别出 [bold]{len(res.lines)}[/bold] 首（{res.engine}）：")
+    for i, line in enumerate(res.lines, 1):
+        console.print(f"  {i:>2}. {line}")
+    saved = save_ocr_lines(image, res.lines)
+    console.print(f"[dim]已保存为歌单文件，可修改错字后再导入：{saved}[/dim]")
+    if download:
+        playlist(source=str(saved), auto=auto, retry=False, show=3, output=None, audio_format=None, guest=False)
+
+
 @app.command(help="查看歌单下载历史")
 def history() -> None:
     from bilitune.store import Store

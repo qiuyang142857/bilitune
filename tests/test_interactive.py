@@ -141,3 +141,18 @@ def test_no_args_starts_interactive(monkeypatch):
     monkeypatch.setattr(interactive, "main_loop", lambda: started.append(1))
     r = CliRunner().invoke(cli.app, [])
     assert r.exit_code == 0 and started == [1]
+
+
+def test_dragged_screenshot_is_recognized_then_downloaded(calls, tmp_path, monkeypatch):
+    from bilitune import ocr as ocr_mod
+
+    img = tmp_path / "歌单 截图.png"
+    img.write_bytes(b"\x89PNG\r\n\x1a\n")
+    assert classify(f"'{img}'") == Action("image", str(img))
+    monkeypatch.setattr(ocr_mod, "recognize", lambda p: ocr_mod.OcrResult(True, "假识别", ["后来 - 刘若英", "稻香 - 周杰伦"]))
+    interactive.main_loop(scripted(str(img), "", "q"))  # 回车 = 确认下载
+    kind, source = calls[0]
+    assert kind == "playlist" and source.endswith(".txt")
+    from pathlib import Path
+    text = Path(source).read_text(encoding="utf-8")
+    assert "后来 - 刘若英" in text and "稻香 - 周杰伦" in text

@@ -34,6 +34,7 @@ from bilitune.store import Store
 APP_ID = "bilitune"
 DEFAULT_PORTS = range(8765, 8776)
 MAX_BODY = 4 * 1024 * 1024
+MAX_OCR_BODY = 18 * 1024 * 1024  # 截图以 base64 上传（图片上限 12 MB）
 
 
 class WebJob:
@@ -238,8 +239,12 @@ class App:
     def state(self) -> dict:
         conf = settings.load()
         env = [environment.check_ff_tool("ffmpeg"), environment.check_ff_tool("ffprobe")]
+        from bilitune import ocr as ocr_mod
+
+        ocr_ok, ocr_engine = ocr_mod.available()
         return {
             "app": APP_ID, "version": __version__,
+            "ocr": {"available": ocr_ok, "engine": ocr_engine},
             "settings": {
                 "download_dir": conf.download_dir or str(paths.default_download_dir()),
                 "audio_format": conf.audio_format or "mp3",
@@ -283,6 +288,36 @@ class App:
         if ok:
             settings.save(trial)
         return {"state": st.state.name, "ok": ok, "message": st.state.value + (f"：{st.detail}" if st.detail else "")}
+
+    def ocr(self, filename: str, data_b64: str) -> dict:
+        """识别截图中的歌名。图片只写入临时文件，识别后立即删除；不联网。"""
+        import base64
+        import binascii
+        import tempfile
+
+        from bilitune import ocr as ocr_mod
+
+        try:
+            raw = base64.b64decode(data_b64, validate=True)
+        except (binascii.Error, ValueError):
+            raise PlaylistError("图片数据无效") from None
+        if not raw:
+            raise PlaylistError("图片是空的")
+        if len(raw) > ocr_mod.MAX_IMAGE_BYTES:
+            raise PlaylistError("图片太大（上限 12 MB）")
+        suffix = Path(filename).suffix.lower()
+        if suffix not in ocr_mod.IMAGE_SUFFIXES:
+            suffix = ".png"
+        fd, tmp = tempfile.mkstemp(prefix="bilitune-ocr-", suffix=suffix)
+        try:
+            with open(fd, "wb") as f:
+                f.write(raw)
+            res = ocr_mod.recognize(Path(tmp))
+        finally:
+            Path(tmp).unlink(missing_ok=True)
+        if not res.ok:
+            raise PlaylistError(res.error)
+        return {"lines": res.lines, "engine": res.engine, "raw": res.raw}
 
     def open_folder(self, path: str | None = None) -> None:
         target = Path(path) if path else Path(settings.load().download_dir or paths.default_download_dir())
@@ -349,13 +384,14 @@ def make_handler(app: App, port_ref: list[int]):
 
         def _body(self) -> dict:
             n = int(self.headers.get("Content-Length") or 0)
-            if n > MAX_BODY:
+            limit = MAX_OCR_BODY if self.path.split("?", 1)[0] == "/api/ocr" else MAX_BODY
+            if n > limit:
                 # 先读完再回复，否则浏览器会看到“连接被重置”而不是错误提示；过大的直接断开
                 if n <= 4 * MAX_BODY:
                     self.rfile.read(n)
                 else:
                     self.close_connection = True
-                raise PlaylistError("内容太大（上限 4 MB）")
+                raise PlaylistError("内容太大（截图上限 12 MB，其他上限 4 MB）")
             raw = self.rfile.read(n) if n else b"{}"
             try:
                 data = json.loads(raw.decode("utf-8"))
@@ -417,6 +453,8 @@ def make_handler(app: App, port_ref: list[int]):
                         return self._error(HTTPStatus.NOT_FOUND, "未知操作")
                     app.job_changed()
                     return self._json(200, {"ok": ok})
+                if path == "/api/ocr":
+                    return self._json(200, app.ocr(str(data.get("filename", "screenshot.png")), str(data.get("data", ""))))
                 if path == "/api/settings":
                     return self._json(200, app.update_settings(data))
                 if path == "/api/login":
