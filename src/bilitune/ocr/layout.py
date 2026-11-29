@@ -37,6 +37,7 @@ def clean_text(t: str) -> str:
     t = t.replace("　", " ").strip()
     # Windows OCR 会在中文字之间插入空格：“海 阔 天 空” → “海阔天空”
     t = re.sub(rf"(?<=[{_CJK}])\s+(?=[{_CJK}])", "", t)
+    t = re.sub(r"^[>»›▶►•·,，.。:：;；|'\"`~\-_=+*]+\s*", "", t)  # 图标被识别成的杂符号（▶→“>”、序号→“,”）
     t = _BADGE_RE.sub("", t)
     t = re.sub(r"\s+\d{1,2}:\d{2}$", "", t)  # 行尾时长
     return re.sub(r"\s+", " ", t).strip(" |·•")

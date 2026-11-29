@@ -31,8 +31,8 @@ jobs:
             Windows) choco install ffmpeg -y --no-progress ;;
           esac
           ffmpeg -version | head -1
-      - name: Add Chinese OCR to Windows (built into Chinese Windows; the CI image is English)
-        if: runner.os == 'Windows'
+      - name: Add Chinese OCR to Windows (built into Chinese Windows; the CI image is English; ~10 min, one job only)
+        if: runner.os == 'Windows' && matrix.python == '3.13'
         continue-on-error: true
         shell: pwsh
         run: |

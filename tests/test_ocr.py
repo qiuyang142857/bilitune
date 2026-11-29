@@ -30,6 +30,9 @@ def test_real_macos_output_becomes_song_list():
         ("SQ］买辣椒也用券", "买辣椒也用券"),           # 音质标记
         ("VIP BEYOND - 乐与怒", "BEYOND - 乐与怒"),
         ("稻香 03:43", "稻香"),
+        ("> 播放全部", "播放全部"),                   # tesseract 把 ▶ 识别成 >
+        (", 稻香", "稻香"),
+        ("-乐与怒", "乐与怒"),
     ],
 )
 def test_clean_text(raw, clean):
@@ -115,6 +118,14 @@ def test_real_ocr_on_fixture():
     assert res.ok, res.error
     joined = "\n".join(res.lines)
     assert "Kiss the Rain" in joined and "Yiruma" in joined
-    chinese_engine = sys.platform == "darwin" or "zh" in res.engine or "chi_sim" in res.engine
-    if chinese_engine:
-        assert "稻香 - 周杰伦" in res.lines, res.lines
+    if sys.platform == "darwin" or "zh" in res.engine:
+        assert "稻香 - 周杰伦" in res.lines, res.lines  # macOS / Windows：歌名与歌手配对
+    elif "chi_sim" in res.engine:
+        # tesseract 的行高不稳定，歌名/歌手配对只能尽力而为；至少中文要识别正确
+        assert "稻香" in joined and "周杰伦" in joined, res.lines
+
+
+def test_windows_script_is_ascii_only():
+    """Windows PowerShell 5.1 按系统旧代码页读取无 BOM 脚本：出现中文会让脚本语法损坏（CI 实测 ParserError）。"""
+    data = (Path(ocr.__file__).parent / "windows_ocr.ps1").read_bytes()
+    assert all(b < 128 for b in data), "windows_ocr.ps1 必须只含 ASCII"

@@ -66,8 +66,11 @@ def _windows(path: Path) -> tuple[list[Box], str]:
     if not out:
         raise RuntimeError(f"Windows 文字识别失败（{res.describe_failure()}）")
     data = json.loads(out.splitlines()[-1])
-    if data.get("error"):
-        raise RuntimeError(data["error"])
+    code = data.get("error_code")
+    if code == "no_language":
+        raise RuntimeError("这台电脑没有可用的文字识别语言。请在“设置 → 时间和语言 → 语言”中添加中文（简体）。")
+    if code:
+        raise RuntimeError(f"Windows 文字识别失败：{data.get('detail') or code}")
     lines = data.get("lines") or []
     if isinstance(lines, dict):  # ConvertTo-Json 对单个元素不输出数组
         lines = [lines]

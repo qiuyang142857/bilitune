@@ -1,7 +1,10 @@
-# Windows 文字识别：调用系统自带的 Windows.Media.Ocr（Windows 10/11，无需安装）。
-# 必须用 Windows PowerShell 5.1（powershell.exe）运行：PowerShell 7 不支持 WinRT 类型投影。
-# 用法：powershell -NoProfile -ExecutionPolicy Bypass -File windows_ocr.ps1 <图片路径>
-# 输出 JSON：{"lang": "...", "lines": [{text, x, y, w, h}]}，坐标为 0–1，原点在左上角。
+# Windows OCR using the built-in Windows.Media.Ocr API (Windows 10/11, nothing to install).
+# KEEP THIS FILE ASCII-ONLY: Windows PowerShell 5.1 reads BOM-less scripts in the legacy
+# code page, so any Chinese text here would corrupt the script and cause parser errors.
+# Must run under Windows PowerShell 5.1 (powershell.exe); PowerShell 7 has no WinRT projection.
+# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File windows_ocr.ps1 <image>
+# Output (one JSON line): {"lang": "...", "lines": [{text, x, y, w, h}]}  coords 0-1, origin top-left
+#                     or: {"error_code": "...", "detail": "..."}
 param([Parameter(Mandatory = $true)][string]$Path)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -25,25 +28,33 @@ try {
   $bitmap = Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
   $W = [double]$decoder.PixelWidth; $H = [double]$decoder.PixelHeight
 
-  # 优先简体中文，其次繁体中文，最后用系统语言
+  # Prefer Simplified Chinese, then Traditional Chinese, then the user's languages.
   $engine = $null; $langTag = ''
   foreach ($tag in @('zh-Hans-CN', 'zh-CN', 'zh-Hant-TW', 'zh-TW')) {
     $lang = New-Object Windows.Globalization.Language($tag)
-    if ([Windows.Media.Ocr.OcrEngine]::IsLanguageSupported($lang)) { $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($lang); $langTag = $tag; break }
+    if ([Windows.Media.Ocr.OcrEngine]::IsLanguageSupported($lang)) {
+      $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($lang); $langTag = $tag; break
+    }
   }
-  if ($null -eq $engine) { $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages(); if ($engine) { $langTag = $engine.RecognizerLanguage.LanguageTag } }
-  if ($null -eq $engine) { @{ error = '这台电脑没有可用的文字识别语言。请在“设置 → 时间和语言 → 语言”中添加中文。' } | ConvertTo-Json -Compress; exit 0 }
+  if ($null -eq $engine) {
+    $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+    if ($engine) { $langTag = $engine.RecognizerLanguage.LanguageTag }
+  }
+  if ($null -eq $engine) { @{ error_code = 'no_language' } | ConvertTo-Json -Compress; exit 0 }
 
   $result = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
   $lines = @()
   foreach ($line in $result.Lines) {
     $xs = @(); $ys = @(); $x2 = @(); $y2 = @()
-    foreach ($w in $line.Words) { $r = $w.BoundingRect; $xs += $r.X; $ys += $r.Y; $x2 += $r.X + $r.Width; $y2 += $r.Y + $r.Height }
+    foreach ($w in $line.Words) {
+      $r = $w.BoundingRect
+      $xs += $r.X; $ys += $r.Y; $x2 += $r.X + $r.Width; $y2 += $r.Y + $r.Height
+    }
     $minX = ($xs | Measure-Object -Minimum).Minimum; $minY = ($ys | Measure-Object -Minimum).Minimum
     $maxX = ($x2 | Measure-Object -Maximum).Maximum; $maxY = ($y2 | Measure-Object -Maximum).Maximum
     $lines += @{ text = $line.Text; x = $minX / $W; y = $minY / $H; w = ($maxX - $minX) / $W; h = ($maxY - $minY) / $H }
   }
   @{ lang = $langTag; lines = $lines } | ConvertTo-Json -Depth 4 -Compress
 } catch {
-  @{ error = "识别失败：$($_.Exception.Message)" } | ConvertTo-Json -Compress
+  @{ error_code = 'failed'; detail = "$($_.Exception.Message)" } | ConvertTo-Json -Compress
 }

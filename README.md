@@ -1,6 +1,6 @@
 # BiliTune
 
-[![tests](https://github.com/qiuyang1415926-hash/bilitune/actions/workflows/tests.yml/badge.svg)](https://github.com/qiuyang1415926-hash/bilitune/actions/workflows/tests.yml)
+[![tests](https://github.com/qiuyang142857/bilitune/actions/workflows/tests.yml/badge.svg)](https://github.com/qiuyang142857/bilitune/actions/workflows/tests.yml)
 
 > 免费开源、在你自己电脑上运行的小工具：把你**有权下载**的 B 站视频里的音频保存成 MP3。
 
@@ -36,6 +36,7 @@
 | 按歌名下载 | 输入“歌名 歌手”，例如 `天若有情 A-Lin`，自动选最合适的版本 |
 | 自己挑版本 | 点输入框下方的 **每首我来挑**（也可以在歌名后面加 `?`） |
 | 下载 QQ 音乐 / 网易云音乐歌单 | 在 App 里“分享 → 复制链接”，把复制到的内容（链接或整段分享文字）粘贴进来（歌单需公开） |
+| 用截图导入歌单（任何 App） | 点 **从截图识别**，或者直接在页面里 ⌘V / Ctrl+V 粘贴截图；识别出的歌名会填进输入框，检查无误后点“开始” |
 | 其他平台（酷狗、酷我、Apple Music…） | 在 App 或网页里打开歌单，复制歌曲列表，**一次粘贴多行**，会当作歌单处理；序号、时长、“播放全部”“VIP”等会自动去掉 |
 | 下载自己整理的歌单 | 点“导入歌单文件”，选 .txt 或 .csv（格式见下文） |
 | 改保存位置 / 改成 M4A / 登录 | 右上角“设置” |
@@ -68,7 +69,18 @@
 | QQ 音乐、网易云音乐 | 粘贴分享链接即可（公开歌单） |
 | 酷狗音乐 | **不支持直接读取**：它的歌单接口要求客户端签名，破解签名属于绕过平台限制，本项目不做。请复制歌曲列表后多行粘贴 |
 | Spotify | 不支持：需要开发者密钥或绕过访问限制 |
-| 任何平台 | 多行粘贴歌名，或导入 TXT / CSV |
+| 任何平台 | 歌单截图、多行粘贴歌名，或导入 TXT / CSV |
+
+### 截图识别
+使用系统自带的文字识别：**不联网、不上传、不需要任何 AI 服务**，截图只在你自己的电脑上处理，识别完立即删除。
+| 系统 | 识别引擎 | 说明 |
+|---|---|---|
+| macOS | Apple Vision | 无需安装，支持中英文 |
+| Windows 10/11 | Windows 自带 OCR | 中文版 Windows 默认支持中文；英文版需在“设置 → 时间和语言 → 语言”添加中文 |
+| Linux | Tesseract | 需安装 `tesseract-ocr` 和 `tesseract-ocr-chi-sim` |
+
+识别会自动去掉序号、时长、VIP/SQ 标记和“播放全部”等界面文字，并把“歌名 + 下面一行小字的歌手”配成一行。
+识别难免有错字，所以结果会先放进输入框让你检查。命令行：`bilitune ocr 截图.png`（加 `-d` 直接下载）。
 
 ## 用终端安装（开发者 / 喜欢命令行的用户）
 1. 安装 [Python 3.11+](https://www.python.org/downloads/) 和 FFmpeg（macOS：`brew install ffmpeg`）。
