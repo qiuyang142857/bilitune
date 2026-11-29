@@ -212,6 +212,189 @@ def search(
         raise typer.Exit(code=1)
 
 
+def _status_line(runner) -> str:
+    items = runner.items()
+    done = sum(i.state == "done" for i in items)
+    failed = sum(i.state == "failed" for i in items)
+    queued = runner.pending_downloads
+    parts = [f"已完成 {done}/{len(items)}"]
+    if queued:
+        parts.append(f"下载队列 {queued}")
+    if failed:
+        parts.append(f"失败 {failed}")
+    return " · ".join(parts)
+
+
+def _flush_events(runner) -> None:
+    import queue as _q
+
+    while True:
+        try:
+            ev = runner.events.get_nowait()
+        except _q.Empty:
+            return
+        if ev.kind == "done":
+            console.print(f"  [green]✓ 下载完成[/green] [dim]{ev.text}[/dim]")
+        else:
+            console.print(f"  [red]✗ 下载失败[/red] [dim]{ev.text}[/dim]")
+
+
+def run_choices(runner, auto: bool, show: int, input_fn=input) -> bool:
+    """前台选择循环。返回 False 表示用户中途退出。"""
+    todo = runner.needs_choice()
+    total = len(todo)
+    for n, item in enumerate(todo, 1):
+        runner.set_cursor(item.position)
+        _flush_events(runner)
+        res = runner.result_for(item.position, timeout=0)
+        if res is None:
+            with console.status(f"正在搜索“{item.raw}”…"):
+                res = runner.result_for(item.position)
+        _flush_events(runner)
+        head = f"[bold]({n}/{total})[/bold] {item.raw}"
+        if res.failure or not res.ranked:
+            reason = res.failure.value if res.failure else "没有找到结果"
+            console.print(f"{head}  [red]✗ 搜索失败：{reason}[/red]")
+            runner.fail(item, f"搜索失败：{reason}" + (f"（{res.message}）" if res.message else ""))
+            continue
+        best = res.best.candidate
+        if auto and res.confident:
+            console.print(f"{head}  [green]→[/green] {best.title}  [dim]{_fmt_duration(best.duration)}[/dim]")
+            runner.choose(item, best)
+            continue
+
+        console.print(f"\n{head}   [dim]{_status_line(runner)}[/dim]")
+        shown = res.ranked[:show]
+        for i, r in enumerate(shown, 1):
+            c = r.candidate
+            mark = "[green]★[/green]" if i == 1 and res.confident else " "
+            note = f"  [yellow]{'；'.join(r.reasons[:2])}[/yellow]" if r.reasons else ""
+            console.print(f"  {mark}{i}. {c.title}  [dim]{c.uploader} · {_fmt_duration(c.duration)} · {_fmt_views(c.view_count)}[/dim]{note}")
+        if not res.confident:
+            console.print("  [yellow]没有很确定的匹配，请确认[/yellow]")
+        while True:
+            try:
+                ans = input_fn(f"  回车=1  1-{len(shown)}=选择  s=跳过  a=之后自动  q=退出 > ").strip().lower()
+            except EOFError:
+                ans = "q"
+            if ans in ("", "1") or (ans.isdigit() and 1 <= int(ans) <= len(shown)):
+                chosen = shown[int(ans or 1) - 1].candidate
+                runner.choose(item, chosen)
+                break
+            if ans == "s":
+                runner.skip(item, "用户跳过")
+                break
+            if ans == "a":
+                auto = True
+                runner.choose(item, shown[0].candidate)
+                console.print("  [dim]已切换为自动模式：之后只有不确定的歌才会询问。[/dim]")
+                break
+            if ans == "q":
+                return False
+            console.print("  [dim]请输入回车、数字、s、a 或 q[/dim]")
+    return True
+
+
+@app.command(help="批量下载歌单：TXT / CSV 文件或公开收藏夹链接。只需选版本，搜索和下载在后台进行。")
+def playlist(
+    source: Annotated[str, typer.Argument(help="歌单文件路径，或 B 站公开收藏夹链接")],
+    auto: Annotated[bool, typer.Option("--auto", help="匹配度高的歌自动选择，只询问不确定的")] = False,
+    retry: Annotated[bool, typer.Option("--retry", help="重新处理上次失败或跳过的歌")] = False,
+    show: Annotated[int, typer.Option("--show", min=1, max=10, help="每首显示几个候选")] = 3,
+    output: OutputOpt = None,
+    audio_format: FormatOpt = "mp3",
+    guest: GuestOpt = False,
+) -> None:
+    from bilitune import batch, playlist as pl
+    from bilitune.store import Store
+
+    out_dir, login_args = _prepare(output, audio_format, guest)
+    try:
+        if pl.is_favlist(source):
+            with console.status("正在读取收藏夹…"):
+                name, entries = pl.load_favlist(source, login_args)
+            key = source.strip()
+        else:
+            path = Path(source).expanduser()
+            if not path.is_file():
+                console.print(f"[red]找不到歌单文件：{path}[/red]")
+                raise typer.Exit(code=2)
+            entries = pl.load_file(path)
+            name, key = path.stem, str(path.resolve())
+    except pl.PlaylistError as exc:
+        console.print(f"[red]✗ {exc}[/red]")
+        raise typer.Exit(code=1)
+    if not entries:
+        console.print("[yellow]歌单是空的。[/yellow]")
+        raise typer.Exit(code=1)
+
+    store = Store()
+    pid = store.open_playlist(key, name, [e.raw for e in entries])
+    if retry:
+        store.reset_failed(pid)
+    runner = batch.BatchRunner(store, pid, entries, out_dir, audio_format, login_args)
+    before = runner.items()
+    done_before = sum(i.state == "done" for i in before)
+    console.print(f"歌单“{name}”：共 {len(entries)} 首" + (f"，上次已完成 {done_before} 首" if done_before else ""))
+
+    runner.start()
+    try:
+        finished = run_choices(runner, auto, show)
+        if not finished:
+            console.print("已停止选择，等待已选好的歌下载完成…（再按 Ctrl+C 立即退出）")
+        if runner.pending_downloads:
+            with console.status("") as st:
+                def tick():
+                    _flush_events(runner)
+                    cur = runner.downloading
+                    st.update(f"后台下载中 · {_status_line(runner)}" + (f" · {cur[:30]}" if cur else ""))
+                runner.finish(on_tick=tick)
+        else:
+            runner.finish()
+        _flush_events(runner)
+    except KeyboardInterrupt:
+        runner.abort()
+        console.print("\n[yellow]已中断。进度已保存，重新运行同一命令即可继续。[/yellow]")
+        raise typer.Exit(code=130)
+
+    items = runner.items()
+    counts = {k: sum(i.state == k for i in items) for k in ("done", "failed", "skipped", "pending", "chosen")}
+    console.print(
+        f"\n[bold]完成[/bold]：成功 {counts['done']} · 失败 {counts['failed']} · 跳过 {counts['skipped']}"
+        + (f" · 未处理 {counts['pending'] + counts['chosen']}" if counts['pending'] + counts['chosen'] else "")
+    )
+    for i in items:
+        if i.state == "failed":
+            console.print(f"  [red]✗[/red] {i.raw}  [dim]{i.error or ''}[/dim]")
+    if counts["pending"] + counts["chosen"]:
+        console.print(f"  [dim]继续未处理的歌：重新运行 bilitune playlist {source!r}[/dim]")
+    if counts["failed"] or counts["skipped"]:
+        console.print(f"  [dim]重试失败和跳过的歌：bilitune playlist {source!r} --retry[/dim]")
+    console.print(f"保存位置：{out_dir}")
+    store.close()
+    if counts["failed"]:
+        raise typer.Exit(code=1)
+
+
+@app.command(help="查看歌单下载历史")
+def history() -> None:
+    from bilitune.store import Store
+
+    import datetime as _dt
+
+    rows = Store().history()
+    if not rows:
+        console.print("还没有歌单记录。")
+        return
+    table = Table()
+    for col in ("歌单", "完成", "失败", "跳过", "最近", "来源"):
+        table.add_column(col, overflow="fold")
+    for r in rows:
+        when = _dt.datetime.fromtimestamp(r["updated"]).strftime("%m-%d %H:%M")
+        table.add_row(r["name"], f"{r['done'] or 0}/{r['total']}", str(r["failed"] or 0), str(r["skipped"] or 0), when, r["source"])
+    console.print(table)
+
+
 @app.command(help="使用你在浏览器中的 B 站登录状态（不需要输入密码）。例如：bilitune login chrome")
 def login(
     browser: Annotated[str | None, typer.Argument(help=f"浏览器：{'、'.join(settings.SUPPORTED_BROWSERS)}")] = None,
