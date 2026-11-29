@@ -62,6 +62,7 @@ class WebJob:
         self._decision: tuple[str, int] | None = None
         self._cond = threading.Condition()
         self.state = "running"  # running → finishing → finished / stopped
+        self.hidden = False     # 用户从页面上删除了这个任务
         self._thread = threading.Thread(target=self._run, daemon=True)
 
     def start(self) -> None:
@@ -84,6 +85,25 @@ class WebJob:
                 self._decision = ("choose", 0)
             self._cond.notify_all()
 
+    def remove_item(self, position: int) -> bool:
+        item = next((i for i in self.runner.items() if i.position == position), None)
+        if item is None:
+            return False
+        with self._cond:
+            if self.current and self.current[0] == position:  # 正在等你选的这首：直接跳到下一首
+                self._decision = ("remove", 0)
+                self._cond.notify_all()
+                return True
+        return self.runner.remove(item)
+
+    def dismiss(self) -> None:
+        """从页面上删除这个任务：停止选择，取消所有还没下载的歌；正在下载的那一首会下完。"""
+        self.hidden = True
+        for it in self.runner.items():
+            if it.state in ("pending", "chosen"):
+                self.runner.remove(it)
+        self.stop()
+
     def stop(self) -> None:
         with self._cond:
             if self.state == "running":
@@ -98,12 +118,16 @@ class WebJob:
             for item in r.needs_choice():
                 if self.state != "running":
                     break
+                if not r.is_pending(item):
+                    continue  # 已被删除
                 r.set_cursor(item.position)
                 res = None
-                while res is None and self.state == "running":
+                while res is None and self.state == "running" and r.is_pending(item):
                     res = r.result_for(item.position, timeout=0.5)
                 if res is None:
-                    break
+                    if self.state != "running":
+                        break
+                    continue  # 等搜索结果时被删除
                 if res.failure or not res.ranked:
                     reason = res.failure.value if res.failure else "没有找到结果"
                     r.fail(item, f"搜索失败：{reason}")
@@ -119,7 +143,9 @@ class WebJob:
                     self.current = None
                 if action == "stop":
                     break
-                if action == "skip":
+                if action == "remove":
+                    r.remove(item)
+                elif action == "skip":
                     r.skip(item, "用户跳过")
                 elif action == "choose" and 0 <= index < len(res.ranked):
                     r.choose(item, res.ranked[index].candidate)
@@ -134,7 +160,7 @@ class WebJob:
             self.app.job_changed()
 
     def snapshot(self) -> dict:
-        items = self.runner.items()
+        items = [i for i in self.runner.items() if i.state != "removed"]
         counts = {k: sum(i.state == k for i in items) for k in ("pending", "chosen", "downloading", "done", "failed", "skipped")}
         cur = None
         if self.current:
@@ -229,7 +255,7 @@ class App:
             raise PlaylistError("歌单是空的")
         # 同一个歌单正在进行中就直接返回它，避免重复启动
         for j in self.jobs.values():
-            if j.state in ("running", "finishing") and j.key == key:
+            if j.state in ("running", "finishing") and j.key == key and not j.hidden:
                 return j
         job = WebJob(self, name, key, entries, auto)
         self.jobs[job.id] = job
@@ -252,7 +278,7 @@ class App:
                 "login": conf.cookies_browser or conf.cookies_file,
             },
             "env_problems": [r.detail for r in env if not r.ok],
-            "jobs": [j.snapshot() for j in sorted(self.jobs.values(), key=lambda j: j.created, reverse=True)],
+            "jobs": [j.snapshot() for j in sorted(self.jobs.values(), key=lambda j: j.created, reverse=True) if not j.hidden],
             "history": self.store.history(10),
         }
 
@@ -460,6 +486,11 @@ def make_handler(app: App, port_ref: list[int]):
                         ok = True
                     elif action == "stop":
                         job.stop()
+                        ok = True
+                    elif action == "remove":
+                        ok = job.remove_item(int(data["position"]))
+                    elif action == "dismiss":
+                        job.dismiss()
                         ok = True
                     else:
                         return self._error(HTTPStatus.NOT_FOUND, "未知操作")

@@ -49,7 +49,7 @@ if errorlevel 1 (
       exit /b 0
     )
   ) else (
-    echo 请参考说明里的“安装 FFmpeg”一节。
+    echo 请在 Microsoft Store 安装或更新“应用安装程序”，然后重新双击 BiliTune.bat。
   )
 )
 

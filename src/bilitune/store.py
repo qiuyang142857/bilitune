@@ -10,8 +10,10 @@ from pathlib import Path
 
 from bilitune import paths
 
-# 状态流转：pending →(选择) chosen →(下载) downloading → done / failed；pending → skipped
-STATES = ("pending", "chosen", "downloading", "done", "failed", "skipped")
+# 状态流转：pending →(选择) chosen →(下载) downloading → done / failed；pending → skipped；
+# 用户从列表删除 → removed（未下载的才可删；重新导入同一歌单时保持删除）
+STATES = ("pending", "chosen", "downloading", "done", "failed", "skipped", "removed")
+REMOVABLE = ("pending", "chosen", "failed", "skipped")
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS playlists (
@@ -113,6 +115,22 @@ class Store:
         with self._lock, self._db:
             self._db.execute(sql, (state, time.time(), *fields.values(), item_id))
 
+    def get(self, item_id: int) -> Item | None:
+        with self._lock:
+            r = self._db.execute(
+                "SELECT id, position, raw, state, video_url, video_title, file, error FROM items WHERE id = ?", (item_id,)
+            ).fetchone()
+        return Item(**dict(r)) if r else None
+
+    def remove(self, item_id: int) -> bool:
+        """把未下载的条目标记为已删除。正在下载或已完成的不能删，返回 False。"""
+        with self._lock, self._db:
+            cur = self._db.execute(
+                f"UPDATE items SET state = 'removed', updated = ? WHERE id = ? AND state IN ({','.join('?' * len(REMOVABLE))})",
+                (time.time(), item_id, *REMOVABLE),
+            )
+            return cur.rowcount == 1
+
     def reset_failed(self, playlist_id: int) -> int:
         with self._lock, self._db:
             return self._db.execute(
@@ -122,7 +140,7 @@ class Store:
     def history(self, limit: int = 20) -> list[dict]:
         with self._lock:
             rows = self._db.execute(
-                "SELECT p.id, p.name, p.source, p.updated, COUNT(i.id) AS total, "
+                "SELECT p.id, p.name, p.source, p.updated, SUM(i.state != 'removed') AS total, "
                 "SUM(i.state = 'done') AS done, SUM(i.state = 'failed') AS failed, SUM(i.state = 'skipped') AS skipped "
                 "FROM playlists p LEFT JOIN items i ON i.playlist_id = p.id GROUP BY p.id ORDER BY p.updated DESC LIMIT ?",
                 (limit,)).fetchall()

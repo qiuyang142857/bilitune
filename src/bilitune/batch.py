@@ -139,6 +139,14 @@ class BatchRunner:
     def skip(self, item: Item, reason: str = "") -> None:
         self.store.update(item.id, "skipped", error=reason or None)
 
+    def remove(self, item: Item) -> bool:
+        """从列表删除（未下载的才可以）。已在下载队列里的会在轮到时被跳过。"""
+        return self.store.remove(item.id)
+
+    def is_pending(self, item: Item) -> bool:
+        cur = self.store.get(item.id)
+        return bool(cur and cur.state == "pending")
+
     def fail(self, item: Item, reason: str) -> None:
         self.store.update(item.id, "failed", error=reason)
 
@@ -159,6 +167,8 @@ class BatchRunner:
                 self._cond.wait_for(lambda: it.position <= self._cursor + self.lookahead or self._searching_done)
                 if self._stop.is_set() or self._searching_done:
                     return
+            if not self.is_pending(it):
+                continue  # 用户已删除或已处理：不再搜索
             if not first:
                 self.sleep(self.search_gap)  # 拉开请求间隔，减少触发 B 站 412
             first = False

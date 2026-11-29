@@ -268,3 +268,26 @@ def test_rate_limited_search_gives_up_after_backoff(store, tmp_path):
     run_choices(r, auto=True, show=3, input_fn=scripted())
     r.finish()
     assert slept == [30.0, 60.0] and r.items()[0].state == "failed"
+
+
+def test_store_remove_only_undownloaded(store):
+    pid = store.open_playlist("src", "n", ["a", "b", "c", "d"])
+    a, b, c, d = store.items(pid)
+    store.update(b.id, "downloading")
+    store.update(c.id, "done")
+    store.update(d.id, "failed", error="x")
+    assert store.remove(a.id) and store.remove(d.id)
+    assert not store.remove(b.id) and not store.remove(c.id)
+    assert [i.state for i in store.items(pid)] == ["removed", "downloading", "done", "removed"]
+    assert store.reset_failed(pid) == 0  # --retry 不会把删除的找回来
+    assert store.history()[0]["total"] == 2
+
+
+def test_search_skips_removed_songs(store, tmp_path):
+    f = Fakes()
+    r = make_runner(store, tmp_path, [ENTRIES[0], ENTRIES[2]], f)
+    store.remove(r.items()[1].id)  # 开始前就删掉第 2 首
+    r.start()
+    run_choices(r, auto=True, show=3, input_fn=scripted())
+    r.finish()
+    assert f.searched == ["后来 刘若英"]

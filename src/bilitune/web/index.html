@@ -116,7 +116,11 @@ kbd{font-family:inherit;font-size:12px;border:1px solid var(--line);border-botto
 .mini b{display:block;height:100%;background:var(--blue2)}
 details summary{cursor:pointer;color:var(--muted);font-size:13.5px;margin-top:8px}
 .items{list-style:none;margin:8px 0 0;padding:0;font-size:14px}
-.items li{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;padding:7px 0;border-top:1px solid var(--line);align-items:start}
+.items li{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:8px;padding:7px 0;border-top:1px solid var(--line);align-items:center}
+.del{min-height:30px;padding:2px 12px;font-size:13px;border-radius:999px;color:var(--muted);background:transparent;border-color:var(--line)}
+.del:hover{color:var(--bad);border-color:var(--bad);background:var(--bad-soft)}
+.x{width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;border-color:transparent;background:transparent;color:var(--muted);font-size:20px;line-height:1;display:grid;place-items:center}
+.x:hover{color:var(--bad);background:var(--bad-soft);border-color:transparent}
 .pill{font-size:12px;border-radius:999px;padding:1px 0;text-align:center;white-space:nowrap;font-weight:600}
 .p-done{background:var(--ok-soft);color:var(--ok)}.p-failed{background:var(--bad-soft);color:var(--bad)}
 .p-skipped,.p-pending{background:var(--soft);color:var(--muted)}.p-chosen,.p-downloading{background:var(--blue-soft);color:var(--blue)}
@@ -139,7 +143,7 @@ input[type=text],select{width:100%;font-size:16px;padding:10px 14px;border-radiu
 .dlg-msg{min-height:22px;font-size:14px;margin-top:10px}
 .dlg-msg.bad{color:var(--bad)}.dlg-msg.ok{color:var(--ok)}
 .primary{background:linear-gradient(135deg,#4f8ff8,#2563eb);border:0;color:#fff;font-weight:800;border-radius:999px;padding:9px 22px}
-@media(max-width:600px){textarea{min-height:104px}.ghost{min-height:36px;padding:4px 12px}h1{font-size:28px}.panel,.author{border-radius:20px;padding:16px}.cand{grid-template-columns:30px minmax(0,1fr)}.meter{grid-column:2;justify-items:start;width:120px}.items li{grid-template-columns:54px minmax(0,1fr)}}
+@media(max-width:600px){.items li{grid-template-columns:54px minmax(0,1fr) auto}textarea{min-height:104px}.ghost{min-height:36px;padding:4px 12px}h1{font-size:28px}.panel,.author{border-radius:20px;padding:16px}.cand{grid-template-columns:30px minmax(0,1fr)}.meter{grid-column:2;justify-items:start;width:120px}.items li{grid-template-columns:54px minmax(0,1fr)}}
 @media(prefers-reduced-motion:no-preference){.track i,.mini b,.meter b{transition:width .35s ease}}
 </style>
 </head>
@@ -271,6 +275,7 @@ const fmtDur = (d) => {
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
 };
 const fmtViews = (v) => v == null ? "?" : v >= 1e8 ? (v / 1e8).toFixed(1) + "亿" : v >= 1e4 ? (v / 1e4).toFixed(1) + "万" : String(v);
+const REMOVABLE = new Set(["pending", "chosen", "failed", "skipped"]);
 const LABEL = { done: "完成", failed: "失败", skipped: "跳过", downloading: "下载中", chosen: "排队", pending: "待选" };
 
 function setMsg(text, bad) { const m = $("msg"); m.textContent = text || ""; m.className = "msg" + (bad ? " bad" : ""); }
@@ -361,7 +366,8 @@ function renderJobs() {
     return el("section", { class: "card" },
       el("div", { class: "job-top" }, el("h3", {}, j.name), el("span", { class: "spacer" }),
         el("span", { class: "count" }, `完成 ${n.done} / ${j.total}` + (n.failed ? ` · 失败 ${n.failed}` : "") + (n.skipped ? ` · 跳过 ${n.skipped}` : "")),
-        n.done ? el("button", { class: "small", onclick: () => api("/api/open-folder", { path: j.out_dir }) }, "打开文件夹") : null),
+        n.done ? el("button", { class: "small", onclick: () => api("/api/open-folder", { path: j.out_dir }) }, "打开文件夹") : null,
+        el("button", { class: "x", title: "从列表删除", "aria-label": "从列表删除：" + j.name, onclick: () => dismissJob(j, finished) }, "×")),
       el("div", { class: "track", role: "img", "aria-label": `完成 ${n.done}，失败 ${n.failed}，跳过 ${n.skipped}，共 ${j.total}` },
         seg("t-done", n.done), seg("t-active", n.downloading), seg("t-failed", n.failed), seg("t-skipped", n.skipped)),
       el("div", { class: "status" }, status),
@@ -371,7 +377,10 @@ function renderJobs() {
         el("ul", { class: "items" }, j.items.map((i) => el("li", {},
           el("span", { class: "pill p-" + i.state }, LABEL[i.state] || i.state),
           el("span", {}, i.raw, i.title && i.title !== i.raw ? el("span", { class: "arrow" }, " → " + i.title) : null,
-            i.error && i.state === "failed" ? el("div", { class: "err" }, i.error) : null))))) : null);
+            i.error && i.state === "failed" ? el("div", { class: "err" }, i.error) : null),
+          REMOVABLE.has(i.state) && !finished
+            ? el("button", { class: "del", title: "不想要这首了", "aria-label": "删除：" + i.raw, onclick: () => removeItem(j.id, i.position) }, "删除")
+            : el("span"))))) : null);
   }));
 }
 
@@ -383,6 +392,17 @@ const after = () => setTimeout(refresh, 120);
 async function choose(id, position, index) { choiceKey = ""; $("choice").hidden = true; await api(`/api/jobs/${id}/choose`, { position, index }).catch((e) => setMsg(e.message, true)); after(); }
 async function skip(id, position) { choiceKey = ""; $("choice").hidden = true; await api(`/api/jobs/${id}/skip`, { position }).catch((e) => setMsg(e.message, true)); after(); }
 async function setAuto(id) { choiceKey = ""; await api(`/api/jobs/${id}/auto`, { auto: true }); after(); }
+async function removeItem(id, position) {
+  choiceKey = "";
+  await api(`/api/jobs/${id}/remove`, { position }).catch((e) => setMsg(e.message, true));
+  after();
+}
+async function dismissJob(j, finished) {
+  if (!finished && !confirm(j.total > 1 ? `删除“${j.name}”？还没下载的歌都会取消（正在下载的那一首会下完）。` : `不要“${j.name}”了？`)) return;
+  choiceKey = "";
+  await api(`/api/jobs/${j.id}/dismiss`, {}).catch((e) => setMsg(e.message, true));
+  after();
+}
 async function stopJob(id) { if (!confirm("停止这个歌单？已经选好的歌会继续下载完。")) return; choiceKey = ""; await api(`/api/jobs/${id}/stop`, {}); after(); }
 
 async function submit() {

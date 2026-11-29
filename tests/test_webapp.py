@@ -336,3 +336,70 @@ def test_page_csp_allows_only_local_fonts(server):
     assert "font-src 'self'" in csp and "googleapis" not in csp
     html = r.read().decode()
     assert "fonts.googleapis" not in html and "blog.yangplanet.top" in html
+
+
+def test_remove_current_song_jumps_to_next(server):
+    app, port, fakes = server
+    _, r = req(port, "/api/upload", {"filename": "r.txt", "content": "后来 - 刘若英\n稻香 - 周杰伦\n", "mode": "pick"}, token=app.token)
+    jid = r["job"]
+    j = wait_for(lambda: (x := job_state(port, app.token, jid))["current"] and x)
+    assert j["current"]["position"] == 0
+    assert req(port, f"/api/jobs/{jid}/remove", {"position": 0}, token=app.token) == (200, {"ok": True})
+    j = wait_for(lambda: (x := job_state(port, app.token, jid))["current"] and x["current"]["position"] == 1 and x)
+    assert [i["raw"] for i in j["items"]] == ["稻香 - 周杰伦"] and j["total"] == 1  # 删掉的不再显示
+    req(port, f"/api/jobs/{jid}/choose", {"position": 1, "index": 0}, token=app.token)
+    wait_for(lambda: job_state(port, app.token, jid)["state"] == "finished")
+    assert fakes.downloaded == ["BV1ccccccccc"]
+
+
+def test_remove_waiting_song_before_it_is_asked(server):
+    app, port, fakes = server
+    _, r = req(port, "/api/upload", {"filename": "w.txt", "content": "后来 - 刘若英\n稻香 - 周杰伦\n冷门\n", "mode": "pick"}, token=app.token)
+    jid = r["job"]
+    wait_for(lambda: job_state(port, app.token, jid)["current"])
+    assert req(port, f"/api/jobs/{jid}/remove", {"position": 2}, token=app.token)[1] == {"ok": True}
+    req(port, f"/api/jobs/{jid}/choose", {"position": 0, "index": 0}, token=app.token)
+    wait_for(lambda: (x := job_state(port, app.token, jid))["current"] and x["current"]["position"] == 1)
+    req(port, f"/api/jobs/{jid}/choose", {"position": 1, "index": 0}, token=app.token)
+    j = wait_for(lambda: (x := job_state(port, app.token, jid))["state"] == "finished" and x)
+    assert j["counts"]["done"] == 2 and j["total"] == 2  # “冷门”没有被问到
+
+
+def test_queued_song_can_be_removed_but_done_cannot(server):
+    app, port, fakes = server
+    fakes.dl_delay = 0.4
+    _, r = req(port, "/api/submit", {"text": "BV1aaaaaaaa1\nBV1aaaaaaaa2\nBV1aaaaaaaa3"}, token=app.token)
+    jid = r["job"]
+    # 第 1 首正在下载，第 2、3 首在队列里
+    wait_for(lambda: job_state(port, app.token, jid)["downloading"])
+    assert req(port, f"/api/jobs/{jid}/remove", {"position": 2}, token=app.token)[1] == {"ok": True}
+    assert req(port, f"/api/jobs/{jid}/remove", {"position": 0}, token=app.token)[1] == {"ok": False}  # 正在下载
+    j = wait_for(lambda: (x := job_state(port, app.token, jid))["state"] == "finished" and x, timeout=10)
+    assert sorted(fakes.downloaded) == ["BV1aaaaaaaa1", "BV1aaaaaaaa2"]
+    assert req(port, f"/api/jobs/{jid}/remove", {"position": 0}, token=app.token)[1] == {"ok": False}  # 已完成
+
+
+def test_dismiss_running_job_cancels_and_hides(server):
+    app, port, fakes = server
+    _, r = req(port, "/api/submit", {"text": "后来 刘若英", "mode": "pick"}, token=app.token)
+    jid = r["job"]
+    wait_for(lambda: job_state(port, app.token, jid)["current"])
+    assert req(port, f"/api/jobs/{jid}/dismiss", {}, token=app.token)[1] == {"ok": True}
+    _, st = req(port, "/api/state", token=app.token)
+    assert all(j["id"] != jid for j in st["jobs"]) and fakes.downloaded == []
+    # 再提交同一首：是新的任务，而不是被隐藏的那个
+    _, r2 = req(port, "/api/submit", {"text": "后来 刘若英"}, token=app.token)
+    assert r2["job"] != jid
+
+
+def test_removed_songs_stay_removed_when_playlist_is_reimported(server):
+    app, port, fakes = server
+    content = "后来 - 刘若英\n稻香 - 周杰伦\n"
+    _, r = req(port, "/api/upload", {"filename": "keep.txt", "content": content, "mode": "pick"}, token=app.token)
+    wait_for(lambda: job_state(port, app.token, r["job"])["current"])
+    req(port, f"/api/jobs/{r['job']}/remove", {"position": 1}, token=app.token)
+    req(port, f"/api/jobs/{r['job']}/stop", {}, token=app.token)
+    wait_for(lambda: job_state(port, app.token, r["job"])["state"] in ("stopped", "finished"))
+    _, r2 = req(port, "/api/upload", {"filename": "keep.txt", "content": content, "mode": "auto"}, token=app.token)
+    j = wait_for(lambda: (x := job_state(port, app.token, r2["job"]))["state"] == "finished" and x)
+    assert [i["raw"] for i in j["items"]] == ["后来 - 刘若英"] and fakes.downloaded == ["BV1aaaaaaaaa"]
