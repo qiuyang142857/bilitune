@@ -80,6 +80,8 @@ def _artist_part(sub: str) -> str:
     Windows OCR 常把“-”识别成汉字“一”（“周杰伦一魔杰座”）：两边各至少 2 个字时才当作分隔符，
     避免拆坏“王一博”这类名字。
     """
+    # Windows 会把 VIP/SQ 等小标记识别成零散的单字（“〔 刁 BEYOND”），去掉开头的单字碎片
+    sub = re.sub(r"^(?:[^\sA-Za-z0-9]\s+|\S\s+(?=\S\s))+(?=\S{2,})", "", sub.strip())
     head = re.split(r"\s*[-–—·•|]\s*", sub, maxsplit=1)[0].strip()
     m = re.match(rf"^([{_CJK}A-Za-z]{{2,}})\s*一\s*([{_CJK}A-Za-z]{{2,}}.*)$", head)
     return m.group(1) if m else head
@@ -110,6 +112,51 @@ def _split_sizes(rows: list[Box]) -> float | None:
     return (small[-1] + big[0]) / 2
 
 
+def _otsu(values: list[float]) -> tuple[float, list[float], list[float]] | None:
+    vs = sorted(values)
+    n = len(vs)
+    if n < 2:
+        return None
+    best, best_i = -1.0, None
+    for i in range(1, n):
+        a, b = vs[:i], vs[i:]
+        score = (len(a) / n) * (len(b) / n) * (statistics.mean(b) - statistics.mean(a)) ** 2
+        if score > best:
+            best, best_i = score, i
+    return (vs[best_i - 1] + vs[best_i]) / 2, vs[:best_i], vs[best_i:]
+
+
+def _pair_by_spacing(rows: list[Box]) -> list[str] | None:
+    """字号分不开时（Windows OCR 的行高受小标记影响），按行距配对：
+    歌名和下面的歌手行挨得很近，两首歌之间的间距明显更大。"""
+    if len(rows) < 4:
+        return None
+    gaps = [rows[i + 1].y - (rows[i].y + rows[i].h) for i in range(len(rows) - 1)]
+    res = _otsu(gaps)
+    if res is None:
+        return None
+    cut, small, big = res
+    if not small or not big or statistics.mean(big) < max(0.01, statistics.mean(small)) * 2.5:
+        return None
+    out: list[str] = []
+    group = [rows[0]]
+    for r, gap in zip(rows[1:], gaps):
+        if gap < cut:
+            group.append(r)
+        else:
+            out.extend(_group_to_lines(group))
+            group = [r]
+    out.extend(_group_to_lines(group))
+    return out
+
+
+def _group_to_lines(group: list[Box]) -> list[str]:
+    if len(group) == 2:
+        artist = _artist_part(group[1].text)
+        return [f"{group[0].text} - {artist}" if artist else group[0].text]
+    return [g.text for g in group]
+
+
 def to_song_lines(boxes: list[Box]) -> list[str]:
     cleaned = []
     for b in boxes:
@@ -123,7 +170,7 @@ def to_song_lines(boxes: list[Box]) -> list[str]:
         return []
     cut = _split_sizes(rows)
     if cut is None:
-        return [r.text for r in rows]
+        return _pair_by_spacing(rows) or [r.text for r in rows]
 
     out: list[str] = []
     i = 0

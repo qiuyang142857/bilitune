@@ -22,6 +22,21 @@ def test_real_macos_output_becomes_song_list():
     ]
 
 
+def test_real_windows_output_pairs_by_spacing():
+    """2026-11-29 CI 上 Windows OCR（zh-Hans-CN）对同一截图的真实输出：字高受 VIP/SQ 标记影响无法区分歌名/歌手，
+    靠行距配对；“-”被识别成“一”，VIP 标记被识别成“〔 刁”。"""
+    bs = [Box(o["text"], o["x"], o["y"], o["w"], o["h"])
+          for o in json.loads((FIX / "ocr_boxes_windows.json").read_text(encoding="utf-8"))]
+    lines = to_song_lines(bs)
+    assert lines[:3] == ["海阔天空 - BEYOND", "稻香 - 周杰伦", "Ki ss the Rain - Yiruma"]
+    assert lines[4] == "夜空中最亮的星 - 逃跑计划" and len(lines) == 5
+
+
+def test_evenly_spaced_single_lines_are_not_paired():
+    bs = [Box(f"歌{i} - 歌手{i}", 0.1, 0.1 * i, 0.5, 0.04) for i in range(1, 7)]
+    assert to_song_lines(bs) == [f"歌{i} - 歌手{i}" for i in range(1, 7)]
+
+
 @pytest.mark.parametrize(
     "raw,clean",
     [
@@ -70,6 +85,7 @@ def test_windows_style_spaced_chinese_with_pairs():
 @pytest.mark.parametrize(
     "sub,artist",
     [("周杰伦一魔杰座", "周杰伦"), ("逃跑计划一世界", "逃跑计划"), ("BEYOND 一乐与怒", "BEYOND"),
+     ("〔 刁 BEYOND 一乐与怒", "BEYOND"), ("G.E.M. 邓紫棋", "G.E.M. 邓紫棋"),
      ("王一博", "王一博"), ("李一桐 - 专辑", "李一桐"), ("Yiruma", "Yiruma")],
 )
 def test_artist_part_handles_windows_dash_as_yi(sub, artist):
@@ -132,8 +148,8 @@ def test_real_ocr_on_fixture():
         assert "稻香 - 周杰伦" in res.lines, res.lines  # macOS：歌名与歌手配对（已实测）
         assert "Kiss the Rain - Yiruma" in res.lines
     elif "zh" in res.engine:
-        # Windows 中文 OCR（CI 实测）：中文识别正确；歌名/歌手配对与“-”识别为“一”仍在改进，结果需用户检查
-        assert "稻香" in joined and "周杰伦" in joined, res.lines
+        # Windows 中文 OCR（CI 实测）：按行距配对歌名与歌手
+        assert "稻香 - 周杰伦" in res.lines and "海阔天空 - BEYOND" in res.lines, res.lines
     elif "chi_sim" in res.engine:
         # tesseract 的行高不稳定、偶尔漏行，歌名/歌手配对只能尽力而为；至少中文歌名要识别正确
         assert "海阔天空" in joined and "稻香" in joined, res.lines
