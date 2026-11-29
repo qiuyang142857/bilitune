@@ -141,6 +141,7 @@ class WebJob:
                 "position": pos,
                 "raw": self.entries[pos].raw,
                 "confident": res.confident,
+                "expected_duration": self.entries[pos].expected_duration,
                 "candidates": [
                     {"title": rk.candidate.title, "uploader": rk.candidate.uploader, "duration": rk.candidate.duration,
                      "views": rk.candidate.view_count, "score": rk.score, "reasons": rk.reasons[:3],
@@ -180,8 +181,11 @@ class App:
         self.version += 1
 
     # ---- 动作 ----
-    def submit(self, text: str, auto_playlist: bool = False) -> WebJob:
+    def submit(self, text: str, auto_playlist: bool = False, pick: bool = False) -> WebJob:
+        """auto_playlist：歌单里有把握的自动选；pick：单曲搜索也让用户自己挑（等同于歌名后加 ?）。"""
         act = interactive.classify(text)
+        if act.kind == "search" and pick:
+            act = interactive.Action("pick", act.value)
         if act.kind in ("empty", "menu", "quit"):
             raise PlaylistError("请粘贴 B 站链接、QQ 音乐歌单链接、收藏夹链接，或输入歌名")
         if act.kind == "videos":
@@ -194,8 +198,9 @@ class App:
             name = entries[0].raw if len(entries) == 1 else f"{len(entries)} 个视频"
             return self._start(name, f"web:{uuid.uuid4().hex}", entries, auto=True)
         if act.kind == "lines":  # 粘贴的多行歌名：当作歌单
-            entries = pl.parse_txt(text)
-            digest = hashlib.sha1(text.strip().encode("utf-8")).hexdigest()[:16]
+            cleaned = pl.clean_pasted_lines(text)
+            entries = pl.parse_txt(cleaned)
+            digest = hashlib.sha1(cleaned.encode("utf-8")).hexdigest()[:16]
             return self._start(f"粘贴的歌单（{len(entries)} 首）", f"paste:{digest}", entries, auto=auto_playlist)
         if act.kind in ("search", "pick"):
             q = act.value
@@ -384,10 +389,14 @@ def make_handler(app: App, port_ref: list[int]):
             try:
                 data = self._body()
                 if path == "/api/submit":
-                    job = app.submit(str(data.get("text", "")), bool(data.get("auto")))
+                    mode = data.get("mode")  # "auto"：有把握的自动选；"pick"：每首自己挑
+                    auto = mode == "auto" if mode else bool(data.get("auto"))
+                    job = app.submit(str(data.get("text", "")), auto, pick=mode == "pick")
                     return self._json(200, {"job": job.id})
                 if path == "/api/upload":
-                    job = app.submit_file(str(data.get("filename", "歌单.txt")), str(data.get("content", "")), bool(data.get("auto")))
+                    mode = data.get("mode")
+                    auto = mode == "auto" if mode else bool(data.get("auto"))
+                    job = app.submit_file(str(data.get("filename", "歌单.txt")), str(data.get("content", "")), auto)
                     return self._json(200, {"job": job.id})
                 if path.startswith("/api/jobs/"):
                     _, _, _, jid, action = (path.split("/") + [""])[:5]

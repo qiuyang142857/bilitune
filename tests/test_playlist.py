@@ -94,3 +94,29 @@ def test_private_favlist_error_is_explained():
     err = "ERROR: [bilibili:favlist] 2: This is a private favorites list. You need to log in as its owner"
     with pytest.raises(pl.PlaylistError, match="需要登录"):
         pl.load_favlist("https://space.bilibili.com/1/favlist?fid=2", runner=lambda a, timeout: _pr(stderr=err, code=1))
+
+
+def test_clean_pasted_lines_from_app_copy():
+    text = """播放全部
+共 32 首
+1. 海阔天空 - Beyond   04:00
+2、租购 - 薛之谦 VIP
+4) 起风了 - 买辣椒也用券 SQ
+歌曲
+时长
+https://www.bilibili.com/video/BV1X24y1A7MU
+1
+2:05
+"""
+    assert pl.clean_pasted_lines(text).splitlines() == [
+        "海阔天空 - Beyond", "租购 - 薛之谦", "起风了 - 买辣椒也用券", "https://www.bilibili.com/video/BV1X24y1A7MU",
+    ]
+
+
+def test_bare_numbers_only_stripped_when_whole_list_is_numbered():
+    # 歌名本身以数字开头时不能误删
+    assert pl.clean_pasted_lines("7 Years - Lukas Graham\n1999 - 张三\n稻香 - 周杰伦").splitlines() == [
+        "7 Years - Lukas Graham", "1999 - 张三", "稻香 - 周杰伦"]
+    numbered = "01 海阔天空 - Beyond\n02 租购 - 薛之谦\n03 侧脸 - 于果\n04 7 Years - Lukas Graham"
+    assert pl.clean_pasted_lines(numbered).splitlines() == [
+        "海阔天空 - Beyond", "租购 - 薛之谦", "侧脸 - 于果", "7 Years - Lukas Graham"]

@@ -263,3 +263,30 @@ def test_pasted_lines_become_playlist(server):
     _, r2 = req(port, "/api/submit", {"text": text}, token=app.token)
     j2 = wait_for(lambda: (x := job_state(port, app.token, r2["job"]))["state"] == "finished" and x)
     assert j2["counts"]["done"] == 2 and sorted(fakes.downloaded) == ["BV1aaaaaaaaa", "BV1ccccccccc"]
+
+
+def test_mode_pick_asks_even_for_confident_single_search(server):
+    app, port, fakes = server
+    _, r = req(port, "/api/submit", {"text": "稻香 周杰伦", "mode": "pick"}, token=app.token)
+    j = wait_for(lambda: (x := job_state(port, app.token, r["job"]))["current"] and x)
+    assert j["current"]["confident"] and fakes.downloaded == []  # 有把握也先问
+    req(port, f"/api/jobs/{r['job']}/choose", {"position": 0, "index": 0}, token=app.token)
+    wait_for(lambda: job_state(port, app.token, r["job"])["state"] == "finished")
+
+
+def test_mode_auto_playlist_only_asks_uncertain_and_shows_original_duration(server):
+    app, port, fakes = server
+    _, r = req(port, "/api/submit", {"text": "后来 - 刘若英\n冷门\n稻香 - 周杰伦", "mode": "auto"}, token=app.token)
+    j = wait_for(lambda: (x := job_state(port, app.token, r["job"]))["current"] and x)
+    assert j["current"]["raw"] == "冷门" and j["auto"] is True
+    assert "expected_duration" in j["current"]
+    req(port, f"/api/jobs/{r['job']}/skip", {"position": j["current"]["position"]}, token=app.token)
+    j = wait_for(lambda: (x := job_state(port, app.token, r["job"]))["state"] == "finished" and x)
+    assert j["counts"]["done"] == 2 and j["counts"]["skipped"] == 1
+
+
+def test_pasted_app_copy_is_cleaned(server):
+    app, port, _ = server
+    _, r = req(port, "/api/submit", {"text": "播放全部\n1. 后来 - 刘若英  05:40\n2. 稻香 - 周杰伦 VIP\n", "mode": "auto"}, token=app.token)
+    j = wait_for(lambda: (x := job_state(port, app.token, r["job"]))["state"] == "finished" and x)
+    assert [i["raw"] for i in j["items"]] == ["后来 - 刘若英", "稻香 - 周杰伦"]

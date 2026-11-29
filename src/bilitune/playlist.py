@@ -96,6 +96,38 @@ def parse_txt(text: str) -> list[Entry]:
     return entries
 
 
+# 从音乐 App / 网页复制歌单时常混入的非歌曲行
+_JUNK_LINE_RE = re.compile(
+    r"^(播放全部|全部播放|随机播放|下载|批量操作|更多|收藏|分享|评论|vip|svip|sq|hq|hi-?res|mv|独家|"
+    r"歌曲|歌手|专辑|时长|操作|标题|序号|#|共\s*\d+\s*首.*|\d+\s*首|[\d\s:：.]+)$",
+    re.IGNORECASE,
+)
+_PUNCT_NUM_RE = re.compile(r"^\s*\d{1,4}\s*[.、:：)）\]]\s*(?=\S)")  # “1.”“2、”“4)”
+_BARE_NUM_RE = re.compile(r"^\s*\d{1,4}\s+(?=[^\s\-–—])")        # “03 侧脸”（需整体判断，见下）
+_TRAILING_DUR_RE = re.compile(r"\s+\d{1,2}:\d{2}(?::\d{2})?\s*$")
+
+
+def clean_pasted_lines(text: str) -> str:
+    """清理从 App/网页复制来的歌单文字：去掉序号、行尾时长、“播放全部”“VIP”等非歌曲行。链接行原样保留。"""
+    lines = [ln.strip() for ln in text.splitlines()]
+    # 只有空格分隔的数字前缀（“03 侧脸”）至少出现 3 行时才当作序号，避免误删《7 Years》《1999》这类歌名
+    bare_numbered = sum(bool(_BARE_NUM_RE.match(ln)) for ln in lines) >= 3
+    out = []
+    for s in lines:
+        if not s or s.startswith("#"):
+            continue
+        if not _looks_like_video(s):
+            s = _PUNCT_NUM_RE.sub("", s)
+            if bare_numbered:
+                s = _BARE_NUM_RE.sub("", s)
+            s = _TRAILING_DUR_RE.sub("", s).strip()
+            s = re.sub(r"\s+(?:vip|svip|sq|hq|mv|独家)$", "", s, flags=re.IGNORECASE).strip()
+            if len(s) < 2 or _JUNK_LINE_RE.match(s):
+                continue
+        out.append(s)
+    return "\n".join(out)
+
+
 _ALIASES = {
     "title": ("title", "name", "song", "歌名", "歌曲", "歌曲名", "曲名", "标题"),
     "artist": ("artist", "singer", "歌手", "艺人", "演唱", "演唱者"),

@@ -5,133 +5,180 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BiliTune</title>
 <style>
-  :root {
-    --bg: #f6f5f2; --card: #ffffff; --ink: #1f2328; --muted: #6b7078; --line: #e4e2dc;
-    --accent: #2563eb; --accent-soft: #e8efff; --ok: #15803d; --ok-soft: #e7f6ec;
-    --warn: #b45309; --warn-soft: #fdf3e3; --bad: #b91c1c; --bad-soft: #fdecec;
-    --radius: 12px;
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #16181c; --card: #1f2227; --ink: #e8e9eb; --muted: #9aa0a8; --line: #2e3238;
-      --accent: #6b9bff; --accent-soft: #1e2a44; --ok: #4ade80; --ok-soft: #173023;
-      --warn: #fbbf24; --warn-soft: #3a2e14; --bad: #f87171; --bad-soft: #3b1c1c; }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.5; }
-  main { max-width: 860px; margin: 0 auto; padding: 24px 20px 80px; }
-  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
-  h1 { font-size: 22px; margin: 0; letter-spacing: .5px; }
-  .chips { display: flex; gap: 8px; flex-wrap: wrap; flex: 1; }
-  .chip { font-size: 12.5px; color: var(--muted); background: var(--card); border: 1px solid var(--line);
-    border-radius: 999px; padding: 3px 10px; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: var(--card);
-    color: var(--ink); padding: 8px 14px; }
-  button:hover { border-color: var(--accent); }
-  button:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-  button.small { padding: 4px 10px; font-size: 13px; }
-  button:disabled { opacity: .5; cursor: default; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
-  textarea { width: 100%; font: inherit; font-size: 16px; resize: vertical; min-height: 56px; padding: 12px 14px;
-    border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); }
-  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
-  .spacer { flex: 1; }
-  .muted { color: var(--muted); font-size: 13px; }
-  .banner { border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; font-size: 14px; }
-  .banner.bad { background: var(--bad-soft); color: var(--bad); }
-  .banner.warn { background: var(--warn-soft); color: var(--warn); }
-  .msg { min-height: 20px; font-size: 13.5px; margin-top: 8px; }
-  .msg.bad { color: var(--bad); }
-  /* 选择版本 */
-  #choice { border: 2px solid var(--accent); }
-  #choice h2 { font-size: 17px; margin: 0 0 4px; }
-  .cands { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
-  .cand { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: start; text-align: left; width: 100%;
-    padding: 10px 12px; border-radius: 10px; }
-  .cand .n { font-weight: 700; color: var(--muted); }
-  .cand .t { font-weight: 600; word-break: break-word; }
-  .cand .m { color: var(--muted); font-size: 13px; }
-  .cand .w { color: var(--warn); font-size: 12.5px; }
-  .cand.best { border-color: var(--accent); background: var(--accent-soft); }
-  .badge { font-size: 12px; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
-  .badge.rec { background: var(--accent); color: #fff; }
-  .keys { font-size: 12.5px; color: var(--muted); margin-top: 10px; }
-  kbd { font-family: inherit; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--bg); }
-  /* 任务 */
-  .job h3 { margin: 0; font-size: 15.5px; }
-  .bar { height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; margin: 10px 0 6px; }
-  .bar > i { display: block; height: 100%; background: var(--ok); width: 0; transition: width .4s; }
-  details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-top: 6px; }
-  .items { list-style: none; padding: 0; margin: 8px 0 0; font-size: 13.5px; }
-  .items li { display: grid; grid-template-columns: 22px 1fr; gap: 6px; padding: 4px 0; border-top: 1px dashed var(--line); }
-  .s-done { color: var(--ok); } .s-failed { color: var(--bad); } .s-skipped { color: var(--muted); }
-  .s-downloading, .s-chosen { color: var(--accent); } .s-pending { color: var(--muted); }
-  .err { color: var(--bad); font-size: 12.5px; }
-  dialog { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--ink); max-width: 560px; width: calc(100% - 32px); padding: 22px; }
-  dialog::backdrop { background: rgba(0,0,0,.35); }
-  dialog h2 { margin-top: 0; font-size: 18px; }
-  label.field { display: block; font-weight: 600; margin: 16px 0 6px; }
-  input[type=text], select { width: 100%; font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
-  .radio { display: flex; gap: 8px; align-items: baseline; margin: 6px 0; font-weight: normal; }
-  .empty { text-align: center; color: var(--muted); padding: 24px 0 8px; }
+/* VOICE  everyday tool, calm and quick
+   IDEA   a record deck: the green panel is the deck you feed links into; picking a version is choosing the pressing
+   PICTURE the choice card, candidates as rows with a match meter and duration against the original
+   COLOUR white ground, deep green deck #0b4a3f, mint for done, label yellow #ffd23f for the pick, red for failure
+   TYPE   system CJK sans (PingFang / YaHei), 800 for the title, tabular figures for times
+   LAYOUT laptop: full-width deck band with title, input and mode; below it one 860px column of choice card then jobs. phone: same order, buttons wrap */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0f1412);--ink:light-dark(#15191c,#e9eeec);--muted:light-dark(#5d6670,#9aa5a1);
+  --line:light-dark(#e3e7e5,#26302c);--card:light-dark(#ffffff,#161d1a);--soft:light-dark(#f3f6f4,#1b2420);
+  --deck:light-dark(#0b4a3f,#0c2f29);--deck-ink:#f2fbf7;--deck-muted:#a9cfc3;--deck-line:#2a6a5d;
+  --pick:#ffd23f;--pick-ink:#2b2300;--ok:light-dark(#16865a,#3ddc97);--ok-soft:light-dark(#e3f5ec,#173527);
+  --warn:light-dark(#a35a00,#ffb84d);--warn-soft:light-dark(#fff4e0,#33270f);--bad:light-dark(#c42b1c,#ff7b6b);--bad-soft:light-dark(#fdecea,#3a1916);
+  --focus:#2fbf85}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:9px 16px;min-height:44px}
+button:hover{border-color:var(--ok)}
+button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+button:disabled{opacity:.55;cursor:default}
+.wrap{max-width:860px;margin:0 auto;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+.deck{background:var(--deck);color:var(--deck-ink);padding:22px 0 30px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px}
+.logo svg{width:34px;height:34px;flex:none}
+h1{font-size:32px;line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:800}
+.spacer{flex:1}
+.ghost{background:transparent;border-color:var(--deck-line);color:var(--deck-ink);min-height:38px;padding:6px 14px;font-size:14px}
+.ghost:hover{border-color:var(--deck-ink)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 18px;font-size:13px;color:var(--deck-muted)}
+.chips span{border:1px solid var(--deck-line);border-radius:999px;padding:2px 10px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbl{display:block;font-size:13.5px;color:var(--deck-muted);margin:0 0 6px}
+textarea{width:100%;min-height:64px;resize:vertical;padding:14px 16px;border-radius:12px;border:0;background:#fff;color:#15191c;font-size:17px;line-height:1.5}
+textarea::placeholder{color:#7a8580}
+.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.go{background:var(--pick);color:var(--pick-ink);border-color:var(--pick);font-weight:700;padding:9px 26px}
+.go:hover{border-color:#fff}
+.seg{display:inline-flex;border:1px solid var(--deck-line);border-radius:12px;padding:3px;gap:3px}
+.seg button{border:0;background:transparent;color:var(--deck-muted);min-height:36px;padding:4px 14px;border-radius:9px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--deck-ink);color:#0b4a3f;font-weight:700}
+.hint{font-size:13.5px;color:var(--deck-muted);margin-top:10px}
+.hint b{color:var(--deck-ink);font-weight:600}
+.msg{min-height:22px;font-size:14px;margin-top:6px;color:var(--pick)}
+.msg.bad{color:#ffb4a8}
+.banner{border-radius:10px;padding:10px 14px;margin-top:14px;font-size:14px;background:var(--bad-soft);color:var(--bad)}
+main{padding-top:24px;padding-bottom:72px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 18px 16px;margin-bottom:16px}
+#choice{border:2px solid var(--ok)}
+.c-sub{font-size:13.5px;color:var(--muted)}
+#choice h2{font-size:22px;line-height:1.2;margin:2px 0 0;font-weight:800;letter-spacing:-.01em;overflow-wrap:anywhere}
+.unsure{margin-top:10px;font-size:14px;color:var(--warn);background:var(--warn-soft);border-radius:8px;padding:6px 10px}
+.cands{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+.cand{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;padding:12px 14px;border-radius:12px;background:var(--card)}
+.cand:hover{background:var(--soft)}
+.cand.best{border:2px solid var(--pick);background:light-dark(#fffbea,#2a2510)}
+.cand .n{font-size:20px;font-weight:800;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
+.cand .t{font-weight:650;line-height:1.35;overflow-wrap:anywhere}
+.cand .m{font-size:13.5px;color:var(--muted);margin-top:3px;display:flex;gap:4px 12px;flex-wrap:wrap}
+.cand .m span{white-space:nowrap}
+.cand .w{font-size:13px;color:var(--warn);margin-top:3px}
+.cand .m .dur-ok{color:var(--ok)}.cand .m .dur-near{color:var(--warn)}.cand .m .dur-off{color:var(--bad)}
+.meter{width:72px;display:grid;gap:4px;justify-items:end}
+.meter i{display:block;height:6px;width:100%;border-radius:9px;background:var(--line);overflow:hidden}
+.meter i b{display:block;height:100%;background:var(--ok)}
+.meter small{font-size:12px;color:var(--muted);white-space:nowrap}
+.tag{font-size:12.5px;font-weight:700;background:var(--pick);color:var(--pick-ink);border-radius:999px;padding:1px 9px;white-space:nowrap}
+.c-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.keys{font-size:13px;color:var(--muted);margin-top:10px}
+kbd{font-family:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 6px;background:var(--soft)}
+.small{min-height:36px;padding:5px 12px;font-size:14px}
+.job-top{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.job-top h3{margin:0;font-size:17px;font-weight:750;overflow-wrap:anywhere}
+.count{font-size:14px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.track{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--soft);margin:12px 0 8px}
+.track i{display:block;height:100%}
+.t-done{background:var(--ok)}.t-failed{background:var(--bad)}.t-skipped{background:var(--muted);opacity:.45}.t-active{background:var(--pick)}
+.status{font-size:14px;color:var(--muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mini{width:90px;height:6px;border-radius:9px;background:var(--line);overflow:hidden;display:inline-block}
+.mini b{display:block;height:100%;background:var(--pick)}
+details summary{cursor:pointer;color:var(--muted);font-size:13.5px;margin-top:8px}
+.items{list-style:none;margin:8px 0 0;padding:0;font-size:14px}
+.items li{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;padding:6px 0;border-top:1px solid var(--line);align-items:start}
+.pill{font-size:12px;border-radius:999px;padding:1px 0;text-align:center;white-space:nowrap}
+.p-done{background:var(--ok-soft);color:var(--ok)}.p-failed{background:var(--bad-soft);color:var(--bad)}
+.p-skipped,.p-pending{background:var(--soft);color:var(--muted)}.p-chosen,.p-downloading{background:light-dark(#fff6cc,#2e2810);color:var(--warn)}
+.arrow{color:var(--muted)}
+.err{color:var(--bad);font-size:13px}
+.empty h2{font-size:18px;margin:0 0 4px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:14px}
+.step{background:var(--soft);border-radius:12px;padding:14px}
+.step b{display:block;margin-bottom:4px}
+.step p{margin:0 0 10px;font-size:14px;color:var(--muted)}
+.ex{font-size:14px;min-height:36px;padding:5px 12px;text-align:left;overflow-wrap:anywhere}
+.note{font-size:13.5px;color:var(--muted);margin-top:6px}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);max-width:560px;width:calc(100% - 32px);padding:22px}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+dialog h2{margin:0 0 4px;font-size:22px}
+label.field{display:block;font-weight:650;margin:18px 0 6px}
+input[type=text],select{width:100%;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+.radio{display:flex;gap:10px;align-items:baseline;margin:8px 0;font-weight:400}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.dlg-msg{min-height:22px;font-size:14px;margin-top:10px}
+.dlg-msg.bad{color:var(--bad)}.dlg-msg.ok{color:var(--ok)}
+.primary{background:var(--deck);border-color:var(--deck);color:var(--deck-ink);font-weight:700}
+@media(max-width:600px){h1{font-size:28px}.cand{grid-template-columns:24px minmax(0,1fr)}.meter{grid-column:2;justify-items:start;width:120px}.items li{grid-template-columns:54px minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.track i,.mini b,.meter b{transition:width .35s ease}}
 </style>
 </head>
 <body>
-<main>
-  <header>
-    <h1>BiliTune</h1>
-    <div class="chips" id="chips"></div>
-    <button class="small" id="btn-folder" title="在访达/资源管理器中打开下载文件夹">打开下载文件夹</button>
-    <button class="small" id="btn-settings">设置</button>
-  </header>
-
-  <div id="banners"></div>
-
-  <section class="card" aria-label="添加">
-    <textarea id="input" rows="2" placeholder="粘贴 B 站视频链接、QQ 音乐 / 网易云音乐歌单链接、B 站收藏夹链接，或输入歌名（例如：天若有情 A-Lin）。&#10;也可以一次粘贴多行歌名，每行一首。"></textarea>
-    <div class="row">
-      <button class="primary" id="btn-go">开始</button>
-      <button id="btn-file">导入歌单文件（.txt / .csv）</button>
-      <input type="file" id="file" accept=".txt,.csv,.tsv,text/plain,text/csv" hidden>
+<header class="deck">
+  <div class="wrap">
+    <div class="top">
+      <div class="logo">
+        <svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="16" fill="#111"/><circle cx="17" cy="17" r="12.5" fill="none" stroke="#333" stroke-width="1"/><circle cx="17" cy="17" r="9.5" fill="none" stroke="#2b2b2b" stroke-width="1"/><circle cx="17" cy="17" r="6" fill="#ffd23f"/><circle cx="17" cy="17" r="1.6" fill="#111"/></svg>
+        <h1>BiliTune</h1>
+      </div>
       <span class="spacer"></span>
-      <label class="muted"><input type="checkbox" id="auto"> 歌单里有把握的歌自动选</label>
+      <button class="ghost" id="btn-folder" title="在访达 / 资源管理器中打开">打开下载文件夹</button>
+      <button class="ghost" id="btn-settings">设置</button>
     </div>
+    <div class="chips" id="chips"></div>
+    <label for="input" class="lbl">粘贴链接、歌单，或输入歌名</label>
+    <textarea id="input" rows="2" placeholder="例如：天若有情 A-Lin　·　B 站视频链接　·　QQ 音乐 / 网易云音乐歌单链接　·　一次粘贴多行歌名"></textarea>
+    <div class="controls">
+      <button class="go" id="btn-go">开始</button>
+      <div class="seg" role="group" aria-label="怎么选版本">
+        <button id="mode-auto" aria-pressed="false">自动选最合适</button>
+        <button id="mode-pick" aria-pressed="false">每首我来挑</button>
+      </div>
+      <span class="spacer"></span>
+      <button class="ghost" id="btn-file">导入歌单文件</button>
+      <input type="file" id="file" accept=".txt,.csv,.tsv,text/plain,text/csv" hidden>
+    </div>
+    <div class="hint" id="mode-hint"></div>
     <div class="msg" id="msg" role="status" aria-live="polite"></div>
-    <div class="muted">一次粘贴多行歌名会当作歌单（按 Shift+回车换行）。歌名后面加 <b>?</b> 可以自己选版本。只下载你有权下载的内容；登录后可使用你的账号本来就有的音质。</div>
-  </section>
+    <div id="banners"></div>
+  </div>
+</header>
 
+<main class="wrap">
   <section class="card" id="choice" hidden aria-live="polite"></section>
-
   <section id="jobs"></section>
-  <div class="empty" id="empty">还没有任务。粘贴一个链接或输入歌名试试。</div>
+  <section class="card empty" id="empty" hidden>
+    <h2>三种用法，点一下示例试试</h2>
+    <div class="steps">
+      <div class="step"><b>一首歌</b><p>输入“歌名 歌手”，在 B 站找最合适的版本。</p><button class="ex" data-ex="天若有情 A-Lin">天若有情 A-Lin</button></div>
+      <div class="step"><b>一个 B 站视频</b><p>粘贴视频链接或 BV 号，只保存音频。</p><button class="ex" data-ex="https://www.bilibili.com/video/BV1X24y1A7MU">BV1X24y1A7MU</button></div>
+      <div class="step"><b>一整个歌单</b><p>QQ 音乐、网易云音乐的分享链接，或多行歌名。</p><button class="ex" data-ex="后来 - 刘若英&#10;稻香 - 周杰伦&#10;起风了 - 买辣椒也用券">三首歌的示例歌单</button></div>
+    </div>
+    <p class="note">只下载你有权下载的内容。转成 MP3 不会让音质变好；登录 B 站后可使用你的账号本来就有的音质。</p>
+  </section>
 </main>
 
 <dialog id="dlg">
   <h2>设置</h2>
   <label class="field" for="dir">下载到哪个文件夹</label>
   <input type="text" id="dir" spellcheck="false">
-  <div class="muted">填写完整路径。可以在访达里选中文件夹后按 ⌥⌘C 复制路径，再粘贴到这里。</div>
-
+  <div class="note">填写完整路径。macOS：在访达里选中文件夹按 ⌥⌘C 复制路径；Windows：在资源管理器地址栏复制。</div>
   <label class="field">格式</label>
-  <label class="radio"><input type="radio" name="fmt" value="mp3"> <span><b>MP3</b>：所有设备都能播放（会重新编码，不会提升音质）</span></label>
-  <label class="radio"><input type="radio" name="fmt" value="m4a"> <span><b>M4A</b>：保留 B 站原始音频，不重新编码</span></label>
-
+  <label class="radio"><input type="radio" name="fmt" value="mp3" id="fmt-mp3"> <span><b>MP3</b>：所有设备都能播放（会重新编码，不会提升音质）</span></label>
+  <label class="radio"><input type="radio" name="fmt" value="m4a" id="fmt-m4a"> <span><b>M4A</b>：保留 B 站原始音频，不重新编码</span></label>
   <label class="field" for="browser">使用浏览器里的 B 站登录（可选）</label>
-  <div class="row" style="margin-top:0">
+  <div class="row">
     <select id="browser" style="flex:1">
-      <option value="">不使用登录</option>
-      <option value="chrome">Chrome</option><option value="edge">Edge</option>
-      <option value="safari">Safari</option><option value="firefox">Firefox</option>
-      <option value="brave">Brave</option>
+      <option value="">不使用登录</option><option value="chrome">Chrome</option><option value="edge">Edge</option>
+      <option value="safari">Safari</option><option value="firefox">Firefox</option><option value="brave">Brave</option>
     </select>
     <button id="btn-login">检测并保存</button>
   </div>
-  <div class="muted">不需要密码，BiliTune 也不保存 Cookie。macOS 可能弹出“钥匙串”授权，请点“允许”。Hi-res、杜比音轨需要大会员。</div>
-  <div class="msg" id="dlg-msg" role="status" aria-live="polite"></div>
-
-  <div class="row" style="margin-top:20px">
-    <button id="btn-quit" title="关闭 BiliTune 后台程序">退出 BiliTune</button>
+  <div class="note">不需要密码，BiliTune 也不保存 Cookie。macOS 可能弹出“钥匙串”授权，请点“允许”。Hi-res、杜比音轨需要大会员。</div>
+  <div class="dlg-msg" id="dlg-msg" role="status" aria-live="polite"></div>
+  <div class="row" style="margin-top:18px">
+    <button id="btn-quit">退出 BiliTune</button>
     <span class="spacer"></span>
     <button id="btn-cancel">取消</button>
     <button class="primary" id="btn-save">保存</button>
@@ -140,26 +187,26 @@
 
 <script>
 "use strict";
+{
 const TOKEN = "__BILITUNE_TOKEN__";
 const $ = (id) => document.getElementById(id);
-let state = null;
-let choiceKey = "";
-let busy = false;
+let state = null, choiceKey = "", busy = false, timer = 0;
+let mode = localStorage.getItem("bilitune-mode") || "pick";
+
+const MODE_HINT = {
+  auto: ["自动选最合适", "：有把握的直接下载，只有拿不准的歌才会停下来问你。"],
+  pick: ["每首我来挑", "：每首歌都列出候选，按回车选推荐的或点别的，选完马上跳到下一首。"],
+};
 
 async function api(path, body) {
   const opt = { headers: { "X-BiliTune-Token": TOKEN } };
-  if (body !== undefined) {
-    opt.method = "POST";
-    opt.headers["Content-Type"] = "application/json";
-    opt.body = JSON.stringify(body);
-  }
+  if (body !== undefined) { opt.method = "POST"; opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
   const r = await fetch(path, opt);
   let data = {};
   try { data = await r.json(); } catch (e) {}
   if (!r.ok) throw new Error(data.error || ("请求失败：" + r.status));
   return data;
 }
-
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -170,146 +217,125 @@ function el(tag, attrs = {}, ...kids) {
   for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) n.append(k instanceof Node ? k : String(k));
   return n;
 }
-
 const fmtDur = (d) => {
   if (d == null) return "?";
   d = Math.round(d);
   const h = Math.floor(d / 3600), m = Math.floor(d % 3600 / 60), s = d % 60;
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
 };
-const fmtViews = (v) => v == null ? "?" : v >= 10000 ? (v / 10000).toFixed(1) + "万" : String(v);
-const ICON = { done: "✓", failed: "✗", skipped: "–", downloading: "↓", chosen: "…", pending: "·" };
-const LABEL = { done: "完成", failed: "失败", skipped: "跳过", downloading: "下载中", chosen: "排队中", pending: "待处理" };
+const fmtViews = (v) => v == null ? "?" : v >= 1e8 ? (v / 1e8).toFixed(1) + "亿" : v >= 1e4 ? (v / 1e4).toFixed(1) + "万" : String(v);
+const LABEL = { done: "完成", failed: "失败", skipped: "跳过", downloading: "下载中", chosen: "排队", pending: "待选" };
 
 function setMsg(text, bad) { const m = $("msg"); m.textContent = text || ""; m.className = "msg" + (bad ? " bad" : ""); }
+function setMode(m) {
+  mode = m === "auto" ? "auto" : "pick";
+  localStorage.setItem("bilitune-mode", mode);
+  $("mode-auto").setAttribute("aria-pressed", mode === "auto");
+  $("mode-pick").setAttribute("aria-pressed", mode === "pick");
+  const [name, rest] = MODE_HINT[mode];
+  $("mode-hint").replaceChildren(el("b", {}, name), rest);
+}
 
 function render() {
   if (!state) return;
   const s = state.settings;
   $("chips").replaceChildren(
-    el("span", { class: "chip", title: s.download_dir }, "保存到 " + s.download_dir),
-    el("span", { class: "chip" }, s.audio_format.toUpperCase()),
-    el("span", { class: "chip" }, s.login ? "已设置登录：" + s.login : "未登录"),
-  );
-  $("banners").replaceChildren(...state.env_problems.map((p) => el("div", { class: "banner bad" }, p)));
+    el("span", { title: s.download_dir }, "保存到 " + s.download_dir),
+    el("span", {}, s.audio_format.toUpperCase()),
+    el("span", {}, s.login ? "已登录（" + s.login + "）" : "未登录"));
+  $("banners").replaceChildren(...state.env_problems.map((p) => el("div", { class: "banner" }, p)));
   renderChoice();
   renderJobs();
 }
+const choiceJob = () => [...state.jobs].reverse().find((j) => j.current);
 
-function currentChoiceJob() {
-  // 最早开始、正在等待选择的任务
-  return [...state.jobs].reverse().find((j) => j.current);
+function durNote(d, expected) {
+  if (expected == null || d == null) return null;
+  const diff = Math.abs(d - expected);
+  if (diff <= 5) return el("span", { class: "dur-ok" }, "和原曲时长一致");
+  return el("span", { class: diff <= 15 ? "dur-near" : "dur-off" }, `比原曲${d > expected ? "长" : "短"} ${Math.round(diff)} 秒`);
 }
 
 function renderChoice() {
-  const box = $("choice");
-  const job = currentChoiceJob();
+  const box = $("choice"), job = choiceJob();
   if (!job) { box.hidden = true; choiceKey = ""; return; }
-  const c = job.current;
-  const key = job.id + ":" + c.position;
+  const c = job.current, key = job.id + ":" + c.position;
   if (key === choiceKey) return;  // 同一首不重绘，避免闪烁和误点
   choiceKey = key;
-  const total = job.total;
-  const idx = c.position + 1;
-  const list = el("ol", { class: "cands" }, c.candidates.map((k, i) =>
-    el("li", {}, el("button", {
-      class: "cand" + (i === 0 && c.confident ? " best" : ""),
-      onclick: () => choose(job.id, c.position, i),
-      "aria-label": `选择第 ${i + 1} 个：${k.title}`,
-    },
-      el("span", { class: "n" }, i + 1),
-      el("span", {},
-        el("div", { class: "t" }, k.title),
-        el("div", { class: "m" }, `${k.uploader || "未知 UP 主"} · ${fmtDur(k.duration)} · ${fmtViews(k.views)} 播放`),
-        k.reasons.length ? el("div", { class: "w" }, k.reasons.join("；")) : null),
-      i === 0 && c.confident ? el("span", { class: "badge rec" }, "推荐") : el("span"),
-    ))));
+  const top = Math.max(90, ...c.candidates.map((k) => k.score));
   box.replaceChildren(...[
-    el("div", { class: "muted" }, `${job.name} · 第 ${idx}/${total} 首`),
+    el("div", { class: "c-sub" }, `${job.name} · 第 ${c.position + 1} / ${job.total} 首` + (c.expected_duration ? ` · 原曲 ${fmtDur(c.expected_duration)}` : "")),
     el("h2", {}, c.raw),
-    c.confident ? null : el("div", { class: "banner warn", style: "margin:8px 0 0" }, "没有很确定的匹配，请看一下再选，或者跳过。"),
-    list,
-    el("div", { class: "row" },
-      el("button", { onclick: () => skip(job.id, c.position) }, "跳过这首"),
-      el("button", { onclick: () => setAuto(job.id) }, "剩下的有把握就自动选"),
+    c.confident ? null : el("div", { class: "unsure" }, "没有很确定的匹配：看一下再选，或者跳过。"),
+    el("ol", { class: "cands" }, c.candidates.map((k, i) => {
+      const best = i === 0 && c.confident;
+      const pct = Math.max(4, Math.min(100, Math.round(100 * Math.max(0, k.score) / top)));
+      return el("li", {}, el("button", { class: "cand" + (best ? " best" : ""), onclick: () => choose(job.id, c.position, i), "aria-label": `第 ${i + 1} 个：${k.title}` },
+        el("span", { class: "n" }, i + 1),
+        el("span", {},
+          el("div", { class: "t" }, k.title),
+          el("div", { class: "m" }, el("span", {}, k.uploader || "未知 UP 主"), el("span", {}, fmtDur(k.duration)), el("span", {}, fmtViews(k.views) + " 播放"), durNote(k.duration, c.expected_duration)),
+          (() => {  // 有原曲时长时，时长差已在上一行显示，不再重复
+            const rs = c.expected_duration ? k.reasons.filter((r) => !r.startsWith("时长相差")) : k.reasons;
+            return rs.length ? el("div", { class: "w" }, rs.join("；")) : null;
+          })()),
+        el("span", { class: "meter" }, best ? el("span", { class: "tag" }, "推荐") : null, el("i", {}, el("b", { style: `width:${pct}%` })), el("small", {}, "匹配度"))));
+    })),
+    el("div", { class: "c-actions" },
+      el("button", { class: "small", onclick: () => skip(job.id, c.position) }, "跳过这首"),
+      job.auto ? null : el("button", { class: "small", onclick: () => setAuto(job.id) }, "剩下的有把握就自动选"),
       el("span", { class: "spacer" }),
-      el("button", { class: "small", onclick: () => stopJob(job.id) }, "停止这个歌单")),
-    el("div", { class: "keys" }, "快捷键：", el("kbd", {}, "回车"), " 选推荐 · ", el("kbd", {}, "1"), "–", el("kbd", {}, String(c.candidates.length)),
-      " 选择 · ", el("kbd", {}, "S"), " 跳过 · ", el("kbd", {}, "A"), " 剩下自动"),
-  ].filter(Boolean));  // replaceChildren 会把 null 显示成文字 "null"
+      el("button", { class: "small", onclick: () => stopJob(job.id) }, "停止")),
+    el("div", { class: "keys" }, el("kbd", {}, "回车"), " 选推荐　", el("kbd", {}, "1"), "–", el("kbd", {}, String(c.candidates.length)), " 选择　", el("kbd", {}, "S"), " 跳过　", el("kbd", {}, "A"), " 剩下自动"),
+  ].filter(Boolean));
   box.hidden = false;
-  // 焦点放到推荐项：直接按回车即可选择（输入框里正在打字时不抢焦点）
-  if (!["TEXTAREA", "INPUT", "SELECT"].includes(document.activeElement.tagName) || document.activeElement === document.body) {
+  const a = document.activeElement;
+  if (!a || a === document.body || a.tagName === "BUTTON") {
     const first = box.querySelector(".cand");
     if (first) first.focus({ preventScroll: true });
   }
 }
 
 function renderJobs() {
-  const wrap = $("jobs");
   $("empty").hidden = state.jobs.length > 0;
-  wrap.replaceChildren(...state.jobs.map((j) => {
-    const done = j.counts.done, total = j.total;
-    const finished = j.state === "finished" || j.state === "stopped";
-    const pct = total ? Math.round(100 * (done + j.counts.failed + j.counts.skipped) / total) : 0;
+  $("jobs").replaceChildren(...state.jobs.map((j) => {
+    const n = j.counts, total = j.total || 1, finished = j.state === "finished" || j.state === "stopped";
+    const seg = (cls, v) => v ? el("i", { class: cls, style: `width:${100 * v / total}%` }) : null;
     let status;
-    if (j.waiting_rate_limit) status = `B 站暂时限制了搜索，${Math.round(j.waiting_rate_limit)} 秒后重试…`;
-    else if (j.downloading) status = `正在下载：${j.downloading.title}` + (j.downloading.percent != null ? `（${j.downloading.stage} ${Math.round(j.downloading.percent)}%）` : "");
-    else if (j.current) status = "等你选择版本";
-    else if (!finished) status = j.counts.chosen ? "排队下载中…" : "正在搜索…";
-    else status = j.state === "stopped" ? "已停止，再次导入同一个歌单会从这里继续" : "全部完成";
+    if (j.waiting_rate_limit) status = [`B 站暂时限制了搜索，${Math.round(j.waiting_rate_limit)} 秒后自动重试`];
+    else if (j.downloading) {
+      const p = j.downloading.percent;
+      status = ["正在下载：" + j.downloading.title, p != null ? el("span", { class: "mini" }, el("b", { style: `width:${p}%` })) : null, p != null ? Math.round(p) + "%" : null];
+    } else if (j.current) status = ["等你选版本"];
+    else if (!finished) status = [n.chosen ? "排队下载中…" : "正在搜索…"];
+    else status = [j.state === "stopped" ? "已停止。再次导入同一个歌单会从这里继续。" : "全部完成"];
     const failed = j.items.filter((i) => i.state === "failed");
-    return el("section", { class: "card job" },
-      el("div", { class: "row", style: "margin-top:0" },
-        el("h3", {}, j.name),
-        el("span", { class: "spacer" }),
-        el("span", { class: "muted" }, `成功 ${done} / ${total}` + (j.counts.failed ? ` · 失败 ${j.counts.failed}` : "") + (j.counts.skipped ? ` · 跳过 ${j.counts.skipped}` : "")),
-        finished ? el("button", { class: "small", onclick: () => api("/api/open-folder", { path: j.out_dir }) }, "打开文件夹") : null),
-      el("div", { class: "bar", role: "progressbar", "aria-valuenow": pct, "aria-valuemin": 0, "aria-valuemax": 100 }, el("i", { style: `width:${pct}%` })),
-      el("div", { class: "muted" }, status),
-      failed.length ? el("div", { class: "err" }, `失败：${failed.map((i) => i.raw).join("、")}`) : null,
-      total > 1 || failed.length ? el("details", { open: !finished && total <= 12 ? true : null },
+    return el("section", { class: "card" },
+      el("div", { class: "job-top" }, el("h3", {}, j.name), el("span", { class: "spacer" }),
+        el("span", { class: "count" }, `完成 ${n.done} / ${j.total}` + (n.failed ? ` · 失败 ${n.failed}` : "") + (n.skipped ? ` · 跳过 ${n.skipped}` : "")),
+        n.done ? el("button", { class: "small", onclick: () => api("/api/open-folder", { path: j.out_dir }) }, "打开文件夹") : null),
+      el("div", { class: "track", role: "img", "aria-label": `完成 ${n.done}，失败 ${n.failed}，跳过 ${n.skipped}，共 ${j.total}` },
+        seg("t-done", n.done), seg("t-active", n.downloading), seg("t-failed", n.failed), seg("t-skipped", n.skipped)),
+      el("div", { class: "status" }, status),
+      failed.length ? el("div", { class: "err" }, "失败：" + failed.map((i) => i.raw).join("、")) : null,
+      j.total > 1 || failed.length ? el("details", { open: !finished && j.total <= 12 ? true : null },
         el("summary", {}, "每首状态"),
         el("ul", { class: "items" }, j.items.map((i) => el("li", {},
-          el("span", { class: "s-" + i.state, title: LABEL[i.state] }, ICON[i.state] || "·"),
-          el("span", {}, i.raw, i.title && i.title !== i.raw ? el("span", { class: "muted" }, " → " + i.title) : null,
-            i.error && i.state !== "skipped" ? el("div", { class: "err" }, i.error) : null))))) : null,
-    );
+          el("span", { class: "pill p-" + i.state }, LABEL[i.state] || i.state),
+          el("span", {}, i.raw, i.title && i.title !== i.raw ? el("span", { class: "arrow" }, " → " + i.title) : null,
+            i.error && i.state === "failed" ? el("div", { class: "err" }, i.error) : null))))) : null);
   }));
 }
 
 async function refresh() {
-  try {
-    state = await api("/api/state");
-    render();
-  } catch (e) {
-    $("banners").replaceChildren(el("div", { class: "banner bad" }, "连接不到 BiliTune 后台程序。它可能已经关闭，请重新双击启动。"));
-  }
+  try { state = await api("/api/state"); render(); }
+  catch (e) { $("banners").replaceChildren(el("div", { class: "banner" }, "连接不到 BiliTune 后台程序。它可能已经关闭，请重新双击启动。")); }
 }
-
-async function choose(jobId, position, index) {
-  choiceKey = "";
-  $("choice").hidden = true;  // 立即切走，下一首通常已经搜好
-  await api(`/api/jobs/${jobId}/choose`, { position, index }).catch((e) => setMsg(e.message, true));
-  setTimeout(refresh, 120);
-}
-async function skip(jobId, position) {
-  choiceKey = "";
-  $("choice").hidden = true;
-  await api(`/api/jobs/${jobId}/skip`, { position }).catch((e) => setMsg(e.message, true));
-  setTimeout(refresh, 120);
-}
-async function setAuto(jobId) {
-  choiceKey = "";
-  await api(`/api/jobs/${jobId}/auto`, { auto: true });
-  setTimeout(refresh, 120);
-}
-async function stopJob(jobId) {
-  if (!confirm("停止这个歌单？已经选好的歌会继续下载完。")) return;
-  choiceKey = "";
-  await api(`/api/jobs/${jobId}/stop`, {});
-  setTimeout(refresh, 120);
-}
+const after = () => setTimeout(refresh, 120);
+async function choose(id, position, index) { choiceKey = ""; $("choice").hidden = true; await api(`/api/jobs/${id}/choose`, { position, index }).catch((e) => setMsg(e.message, true)); after(); }
+async function skip(id, position) { choiceKey = ""; $("choice").hidden = true; await api(`/api/jobs/${id}/skip`, { position }).catch((e) => setMsg(e.message, true)); after(); }
+async function setAuto(id) { choiceKey = ""; await api(`/api/jobs/${id}/auto`, { auto: true }); after(); }
+async function stopJob(id) { if (!confirm("停止这个歌单？已经选好的歌会继续下载完。")) return; choiceKey = ""; await api(`/api/jobs/${id}/stop`, {}); after(); }
 
 async function submit() {
   const text = $("input").value.trim();
@@ -317,67 +343,52 @@ async function submit() {
   busy = true; $("btn-go").disabled = true;
   setMsg(/qq\.com|163\.com|163cn\.tv|favlist|medialist/.test(text) ? "正在读取歌单…" : "已开始");
   try {
-    await api("/api/submit", { text, auto: $("auto").checked });
-    $("input").value = "";
-    $("input").blur();  // 让快捷键立即可用
-    setMsg("");
-    await refresh();
+    await api("/api/submit", { text, mode });
+    $("input").value = ""; $("input").blur(); setMsg(""); await refresh();
   } catch (e) { setMsg(e.message, true); }
   finally { busy = false; $("btn-go").disabled = false; }
 }
-
 async function upload(file) {
   if (!file) return;
   if (file.size > 4 * 1024 * 1024) return setMsg("文件太大（上限 4 MB）", true);
   const buf = await file.arrayBuffer();
   let text;
-  try { text = new TextDecoder("utf-8", { fatal: true }).decode(buf); }
-  catch (e) { text = new TextDecoder("gb18030").decode(buf); }  // 中文 Windows Excel 导出的 CSV
-  text = text.replace(/^﻿/, "");
-  try {
-    await api("/api/upload", { filename: file.name, content: text, auto: $("auto").checked });
-    setMsg("");
-    await refresh();
-  } catch (e) { setMsg(e.message, true); }
+  try { text = new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch (e) { text = new TextDecoder("gb18030").decode(buf); }
+  try { await api("/api/upload", { filename: file.name, content: text.replace(/^﻿/, ""), mode }); setMsg(""); await refresh(); }
+  catch (e) { setMsg(e.message, true); }
   $("file").value = "";
 }
 
-// ---- 设置 ----
 function openSettings() {
   const s = state.settings;
   $("dir").value = s.download_dir;
-  document.querySelectorAll("input[name=fmt]").forEach((r) => (r.checked = r.value === s.audio_format));
-  $("browser").value = s.login && !s.login.includes("/") ? s.login : "";
-  $("dlg-msg").textContent = "";
+  $("fmt-" + s.audio_format).checked = true;
+  $("browser").value = s.login && !/[\\/]/.test(s.login) ? s.login : "";
+  dlgMsg("");
   $("dlg").showModal();
 }
+function dlgMsg(text, cls) { $("dlg-msg").textContent = text; $("dlg-msg").className = "dlg-msg " + (cls || ""); }
 async function saveSettings() {
   const fmt = document.querySelector("input[name=fmt]:checked");
-  try {
-    await api("/api/settings", { download_dir: $("dir").value, audio_format: fmt ? fmt.value : "mp3" });
-    $("dlg").close();
-    refresh();
-  } catch (e) { $("dlg-msg").textContent = e.message; $("dlg-msg").className = "msg bad"; }
+  try { await api("/api/settings", { download_dir: $("dir").value, audio_format: fmt ? fmt.value : "mp3" }); $("dlg").close(); refresh(); }
+  catch (e) { dlgMsg(e.message, "bad"); }
 }
 async function checkLogin() {
   const b = $("browser").value;
-  $("dlg-msg").className = "msg";
-  $("dlg-msg").textContent = b ? "正在检测登录（可能弹出钥匙串授权，请点“允许”）…" : "";
+  dlgMsg(b ? "正在检测登录（可能弹出钥匙串授权，请点“允许”）…" : "");
   $("btn-login").disabled = true;
   try {
     const r = await api("/api/login", { browser: b || null });
-    $("dlg-msg").textContent = r.ok ? r.message + "，已保存" : r.message + (b ? "。请先在该浏览器登录 bilibili.com 后再试。" : "");
-    $("dlg-msg").className = "msg" + (r.ok || !b ? "" : " bad");
+    dlgMsg(r.ok ? r.message + "，已保存" : r.message + (b ? "。请先在该浏览器登录 bilibili.com 后再试。" : ""), r.ok ? "ok" : b ? "bad" : "");
     refresh();
-  } catch (e) { $("dlg-msg").textContent = e.message; $("dlg-msg").className = "msg bad"; }
+  } catch (e) { dlgMsg(e.message, "bad"); }
   finally { $("btn-login").disabled = false; }
 }
 
-// ---- 事件 ----
 $("btn-go").onclick = submit;
-$("input").addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); }
-});
+$("input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); } });
+$("mode-auto").onclick = () => setMode("auto");
+$("mode-pick").onclick = () => setMode("pick");
 $("btn-file").onclick = () => $("file").click();
 $("file").onchange = (e) => upload(e.target.files[0]);
 $("btn-folder").onclick = () => api("/api/open-folder", {}).catch((e) => setMsg(e.message, true));
@@ -385,29 +396,28 @@ $("btn-settings").onclick = openSettings;
 $("btn-cancel").onclick = () => $("dlg").close();
 $("btn-save").onclick = saveSettings;
 $("btn-login").onclick = checkLogin;
+document.querySelectorAll(".ex").forEach((b) => { b.onclick = () => { $("input").value = b.dataset.ex; $("input").focus(); }; });
 $("btn-quit").onclick = async () => {
   if (!confirm("退出 BiliTune？正在进行的下载会中断，下次导入同一歌单会继续。")) return;
   await api("/api/shutdown", {}).catch(() => {});
-  document.body.replaceChildren(el("main", {}, el("h1", {}, "BiliTune 已退出"), el("p", { class: "muted" }, "可以关闭这个页面了。下次使用时重新双击启动。")));
   clearInterval(timer);
+  document.body.replaceChildren(el("main", { class: "wrap" }, el("h1", { style: "margin-top:40px" }, "BiliTune 已退出"), el("p", { class: "note" }, "可以关闭这个页面了。下次使用时重新双击启动。")));
 };
-// 选择版本的快捷键（输入框里打字时不触发）
 document.addEventListener("keydown", (e) => {
   if ($("dlg").open || ["TEXTAREA", "INPUT", "SELECT"].includes(document.activeElement.tagName)) return;
-  const job = state && currentChoiceJob();
+  const job = state && choiceJob();
   if (!job || $("choice").hidden) return;
-  const c = job.current;
-  if (e.key === "Enter") {
-    if (document.activeElement.tagName === "BUTTON") return;  // 按钮自己会处理回车
-    e.preventDefault(); choose(job.id, c.position, 0);
-  }
+  const c = job.current, k = e.key.toLowerCase();
+  if (e.key === "Enter") { if (document.activeElement.tagName === "BUTTON") return; e.preventDefault(); choose(job.id, c.position, 0); }
   else if (/^[1-9]$/.test(e.key) && +e.key <= c.candidates.length) choose(job.id, c.position, +e.key - 1);
-  else if (e.key.toLowerCase() === "s") skip(job.id, c.position);
-  else if (e.key.toLowerCase() === "a") setAuto(job.id);
+  else if (k === "s") skip(job.id, c.position);
+  else if (k === "a") setAuto(job.id);
 });
 
+setMode(mode);
 refresh();
-const timer = setInterval(refresh, 800);
+timer = setInterval(refresh, 800);
+}
 </script>
 </body>
 </html>
