@@ -407,3 +407,15 @@ CI（Windows + zh-CN OCR 组件）实测：中文全部识别正确，但歌名/
 - 歌手行开头的零散单字碎片（VIP 标记被识别成“〔 刁”）会被去掉；“一”当作分隔符的规则同前。
 - Windows 真实输出存为 tests/fixtures/ocr_boxes_windows.json 做回归测试；CI 的 Windows 中文 OCR 测试改为要求配对正确。
 - 仍有的识别误差（“Ki ss the Rain”、SQ 标记被识别成“阝司”）需要用户在输入框里检查。
+
+## 发布 v0.1.0（2026-11-29，用户授权）
+
+- 发布页：https://github.com/qiuyang142857/bilitune/releases/tag/v0.1.0 ，附件 `BiliTune-v0.1.0.zip`（git archive，540 KB；.command 可执行、.bat 为 CRLF）。
+- 发布提交 bbcda1c：CI run 46232486348 全部 7 项通过（Windows/macOS/Ubuntu × Python 3.11/3.13，Windows 中文 OCR，BiliTune.bat 启动）。
+- 发布后按用户路径验证：README 中 releases/latest 链接指向 v0.1.0 → 下载 zip → 解压 → 以最小 PATH 运行 BiliTune.command → 网页启动，版本 0.1.0，OCR 与字体正常。
+- 同时完成：本地 git remote 改为 qiuyang142857/bilitune；LICENSE 署名与本仓库提交身份改为 qiuyang142857（GitHub 隐私邮箱）。
+
+## 下一步建议
+- 自带 FFmpeg 的发布包（macOS 无 Homebrew 用户安装 FFmpeg 仍是最难的一步；需确认许可证与签名）。
+- 选择卡片“查看更多候选”。
+- 收集真实手机 App 截图改进识别规则。
