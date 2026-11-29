@@ -72,7 +72,9 @@ def test_tool_with_unrecognized_output_is_rejected(tmp_path, monkeypatch):
 
 def test_fallback_search_dirs_used_when_path_is_minimal(tmp_path, monkeypatch):
     """模拟双击启动时 PATH 不含 Homebrew 的情况。"""
-    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    empty = tmp_path / "empty-path"
+    empty.mkdir()
+    monkeypatch.setenv("PATH", str(empty))  # 只含空目录：PATH 里一定找不到（Ubuntu 的 /usr/bin 里就有 ffmpeg）
     monkeypatch.setitem(environment._EXTRA_SEARCH_DIRS, sys.platform, [str(tmp_path)])
     if sys.platform != "win32":
         _fake_tool(tmp_path, "ffmpeg", "print('ffmpeg version 1 x')")

@@ -44,7 +44,7 @@ def test_dragged_file_paths(tmp_path, style):
         pytest.skip("反斜杠转义空格是 macOS 终端的拖入格式；Windows 用引号")
     f = tmp_path / "my lists" / "歌 单.txt"
     f.parent.mkdir()
-    f.write_text("后来 - 刘若英\n")
+    f.write_text("后来 - 刘若英\n", encoding="utf-8")
     raw = {"plain": str(f), "escaped": str(f).replace(" ", "\\ "), "single": f"'{f}'", "double": f'"{f} "'.replace(" \"", "\"")}[style]
     act = classify(raw)
     assert act == Action("playlist", str(f))

@@ -179,3 +179,30 @@ def test_real_bilibili_download(tmp_path):
     assert r.files[0].suffix == ".mp3"
     r2 = downloader.download(REF, tmp_path, "mp3")
     assert r2.ok and r2.skipped
+
+
+@pytest.mark.integration
+@needs_ff
+def test_full_pipeline_with_real_ytdlp_on_local_file(tmp_path):
+    """集成：真实 yt-dlp + FFmpeg 处理一个中文文件名的本地音频（file:// 链接，不联网）。
+
+    验证整条链路在各平台（尤其 Windows 的 GBK/cp1252 控制台编码）下：中文标题输出、
+    after_move 打印的最终路径、ffprobe 校验都正确。
+    """
+    src_dir = tmp_path / "源"
+    src_dir.mkdir()
+    src = src_dir / "天若有情 测试.m4a"
+    subprocess.run([ffmpeg, "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-c:a", "aac", str(src)], check=True)
+    out = tmp_path / "输出 目录"
+
+    def local_runner(args, on_line):
+        # 把 B 站链接换成本地文件链接；其余参数（--ignore-config、-x、--print 等）保持不变
+        args = list(args)
+        args[-1] = src.as_uri()
+        args.insert(args.index("--"), "--enable-file-urls")
+        return process.stream(args, on_line)
+
+    r = downloader.download(REF, out, "mp3", runner=local_runner)
+    assert r.ok, f"{r.failure}: {r.message}"
+    assert r.files[0].name.startswith("天若有情 测试") and r.files[0].suffix == ".mp3"
+    assert r.files[0].parent == out and r.titles == ["天若有情 测试"]
