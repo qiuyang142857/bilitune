@@ -14,7 +14,8 @@
 1. **安装两个免费组件**（只需一次）
    - [Python 3](https://www.python.org/downloads/macos/)：下载后双击安装包，一路“继续”。
    - FFmpeg：见下方[安装 FFmpeg](#安装-ffmpeg)。
-2. **下载 BiliTune**：在本页面点绿色的 **Code → Download ZIP**，解压到任意位置（例如“文稿”）。
+2. **下载 BiliTune**：打开 [最新版本页面](https://github.com/qiuyang142857/bilitune/releases/latest)，下载 **BiliTune-v….zip**，解压到任意位置（例如“文稿”）。
+   （想用最新开发版，也可以在本页面点绿色的 **Code → Download ZIP**。）
 3. **双击 `BiliTune.command`**。第一次会自动准备环境（约 1 分钟），然后浏览器会打开 BiliTune。
    - 如果提示“无法验证开发者”：打开 **系统设置 → 隐私与安全性**，在页面下方点 **仍要打开**，再双击一次。
      （较早的 macOS 也可以按住 Control 键点击文件，选“打开”。）
