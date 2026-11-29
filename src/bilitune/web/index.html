@@ -89,7 +89,7 @@
   <div id="banners"></div>
 
   <section class="card" aria-label="添加">
-    <textarea id="input" rows="2" placeholder="粘贴 B 站视频链接、QQ 音乐歌单链接、B 站收藏夹链接，或直接输入歌名（例如：天若有情 A-Lin）"></textarea>
+    <textarea id="input" rows="2" placeholder="粘贴 B 站视频链接、QQ 音乐 / 网易云音乐歌单链接、B 站收藏夹链接，或输入歌名（例如：天若有情 A-Lin）。&#10;也可以一次粘贴多行歌名，每行一首。"></textarea>
     <div class="row">
       <button class="primary" id="btn-go">开始</button>
       <button id="btn-file">导入歌单文件（.txt / .csv）</button>
@@ -98,7 +98,7 @@
       <label class="muted"><input type="checkbox" id="auto"> 歌单里有把握的歌自动选</label>
     </div>
     <div class="msg" id="msg" role="status" aria-live="polite"></div>
-    <div class="muted">歌名后面加 <b>?</b> 可以自己选版本。只下载你有权下载的内容；登录后可使用你的账号本来就有的音质。</div>
+    <div class="muted">一次粘贴多行歌名会当作歌单（按 Shift+回车换行）。歌名后面加 <b>?</b> 可以自己选版本。只下载你有权下载的内容；登录后可使用你的账号本来就有的音质。</div>
   </section>
 
   <section class="card" id="choice" hidden aria-live="polite"></section>
@@ -315,7 +315,7 @@ async function submit() {
   const text = $("input").value.trim();
   if (!text || busy) return;
   busy = true; $("btn-go").disabled = true;
-  setMsg(/qq\.com|favlist|medialist/.test(text) ? "正在读取歌单…" : "已开始");
+  setMsg(/qq\.com|163\.com|163cn\.tv|favlist|medialist/.test(text) ? "正在读取歌单…" : "已开始");
   try {
     await api("/api/submit", { text, auto: $("auto").checked });
     $("input").value = "";

@@ -8,13 +8,12 @@ from __future__ import annotations
 
 import json
 import re
-import urllib.request
 from typing import Callable
 
+from bilitune import net
 from bilitune.inputs import host_of, safe_split
 from bilitune.playlist import Entry, PlaylistError
 
-_UA = "Mozilla/5.0"
 _API = (
     "https://c.y.qq.com/qzone/fcg-bin/fcg_ucc_getcdinfo_byids_cp.fcg"
     "?type=1&json=1&utf8=1&onlysong=0&format=json&disstid={id}"
@@ -35,20 +34,7 @@ def is_qq_link(text: str) -> bool:
     return host == "y.qq.com" or host.endswith(".y.qq.com")
 
 
-def _default_fetch(url: str, referer: str | None = None, timeout: float = 15) -> tuple[str, str]:
-    """返回（最终地址，正文）。"""
-    headers = {"User-Agent": _UA}
-    if referer:
-        headers["Referer"] = referer
-    req = urllib.request.Request(url, headers=headers)
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return resp.geturl(), resp.read().decode("utf-8", errors="replace")
-    except OSError as exc:
-        raise PlaylistError(f"无法访问 QQ 音乐（网络错误：{exc}）") from None
-
-
-def playlist_id(url: str, fetch: Callable = _default_fetch) -> str:
+def playlist_id(url: str, fetch: Callable = net.fetch) -> str:
     u = url.strip()
     host = host_of(u)
     parts = safe_split(u)
@@ -97,7 +83,7 @@ def parse_playlist_json(text: str) -> tuple[str, list[Entry]]:
     return name, entries
 
 
-def load(url: str, fetch: Callable = _default_fetch) -> tuple[str, str, list[Entry]]:
+def load(url: str, fetch: Callable = net.fetch) -> tuple[str, str, list[Entry]]:
     """返回（歌单编号，歌单名，条目）。"""
     pid = playlist_id(url, fetch)
     _, body = fetch(_API.format(id=pid), referer="https://y.qq.com/")

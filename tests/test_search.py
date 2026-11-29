@@ -221,3 +221,8 @@ def test_game_instrument_cover_and_live_are_not_confident():
     ]
     res = s.SearchResult("海阔天空 BEYOND", s.rank("海阔天空 BEYOND", cands, expected_duration=239))
     assert not res.confident  # 没有原版录音时应当询问用户，而不是自信地选错
+
+
+def test_calculator_performance_is_penalized():
+    r = s.score("海屿你 马也_Crabbit", Candidate("BV1aaaaaaaaa", "计算器弹奏 海屿你 马也_Crabbit", "", 77, 700))
+    assert any("弹奏" in x for x in r.reasons)

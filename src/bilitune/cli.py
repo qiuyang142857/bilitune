@@ -305,9 +305,9 @@ def run_choices(runner, auto: bool, show: int, input_fn=input) -> bool:
     return True
 
 
-@app.command(help="批量下载歌单：TXT / CSV 文件、公开收藏夹或 QQ 音乐歌单链接。只需选版本，搜索和下载在后台进行。")
+@app.command(help="批量下载歌单：TXT / CSV 文件、公开收藏夹、QQ 音乐或网易云音乐歌单链接。只需选版本，搜索和下载在后台进行。")
 def playlist(
-    source: Annotated[str, typer.Argument(help="歌单文件路径、B 站公开收藏夹链接，或 QQ 音乐歌单分享链接")],
+    source: Annotated[str, typer.Argument(help="歌单文件路径、B 站公开收藏夹链接，或 QQ 音乐 / 网易云音乐歌单分享链接")],
     auto: Annotated[bool, typer.Option("--auto", help="匹配度高的歌自动选择，只询问不确定的")] = False,
     retry: Annotated[bool, typer.Option("--retry", help="重新处理上次失败或跳过的歌")] = False,
     show: Annotated[int, typer.Option("--show", min=1, max=10, help="每首显示几个候选")] = 3,
@@ -315,7 +315,7 @@ def playlist(
     audio_format: FormatOpt = None,
     guest: GuestOpt = False,
 ) -> None:
-    from bilitune import batch, playlist as pl, qqmusic
+    from bilitune import batch, playlist as pl, sources
     from bilitune.store import Store
 
     out_dir, login_args, audio_format = _prepare(output, audio_format, guest)
@@ -324,11 +324,10 @@ def playlist(
             with console.status("正在读取收藏夹…"):
                 name, entries = pl.load_favlist(source, login_args)
             key = source.strip()
-        elif qqmusic.is_qq_link(source):
-            with console.status("正在读取 QQ 音乐歌单…"):
-                qid, name, entries = qqmusic.load(source)
-            key = f"qqmusic:{qid}"
-            console.print("[dim]已从 QQ 音乐读取歌名和歌手，将在 B 站搜索对应音源。[/dim]")
+        elif src := sources.match(source):
+            with console.status(f"正在读取{src.label}歌单…"):
+                key, name, entries, _ = sources.load(source)
+            console.print(f"[dim]已从{src.label}读取歌名和歌手，将在 B 站搜索对应音源。[/dim]")
         else:
             path = Path(source).expanduser()
             if not path.is_file():

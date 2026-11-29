@@ -251,3 +251,15 @@ def test_snapshot_shows_download_progress(server):
     _, r = req(port, "/api/submit", {"text": "BV1aaaaaaaa1"}, token=app.token)
     j = wait_for(lambda: (x := job_state(port, app.token, r["job"]))["downloading"] and x)
     assert j["downloading"]["percent"] == 50.0
+
+
+def test_pasted_lines_become_playlist(server):
+    app, port, fakes = server
+    text = "后来 - 刘若英\n稻香 - 周杰伦\n"
+    _, r = req(port, "/api/submit", {"text": text, "auto": True}, token=app.token)
+    j = wait_for(lambda: (x := job_state(port, app.token, r["job"]))["state"] == "finished" and x)
+    assert j["name"] == "粘贴的歌单（2 首）" and j["counts"]["done"] == 2
+    # 同样内容再粘贴：沿用同一份进度记录
+    _, r2 = req(port, "/api/submit", {"text": text}, token=app.token)
+    j2 = wait_for(lambda: (x := job_state(port, app.token, r2["job"]))["state"] == "finished" and x)
+    assert j2["counts"]["done"] == 2 and sorted(fakes.downloaded) == ["BV1aaaaaaaaa", "BV1ccccccccc"]

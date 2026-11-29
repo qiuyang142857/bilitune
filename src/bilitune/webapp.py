@@ -25,7 +25,7 @@ from typing import Callable
 
 from bilitune import __version__, auth, batch, downloader, environment, interactive, paths, process, settings
 from bilitune import playlist as pl
-from bilitune import qqmusic
+from bilitune import sources
 from bilitune import search as search_mod
 from bilitune.inputs import InputError, parse_video
 from bilitune.playlist import Entry, PlaylistError
@@ -193,6 +193,10 @@ class App:
                     raise PlaylistError(str(exc)) from None
             name = entries[0].raw if len(entries) == 1 else f"{len(entries)} 个视频"
             return self._start(name, f"web:{uuid.uuid4().hex}", entries, auto=True)
+        if act.kind == "lines":  # 粘贴的多行歌名：当作歌单
+            entries = pl.parse_txt(text)
+            digest = hashlib.sha1(text.strip().encode("utf-8")).hexdigest()[:16]
+            return self._start(f"粘贴的歌单（{len(entries)} 首）", f"paste:{digest}", entries, auto=auto_playlist)
         if act.kind in ("search", "pick"):
             q = act.value
             return self._start(f"搜索：{q}", f"web:{uuid.uuid4().hex}", [Entry(q, query=q)], auto=act.kind == "search")
@@ -201,9 +205,8 @@ class App:
         if pl.is_favlist(src):
             name, entries = pl.load_favlist(src, auth.cookie_args(settings.load()))
             key = src.strip()
-        elif qqmusic.is_qq_link(src):
-            qid, name, entries = qqmusic.load(src)
-            key = f"qqmusic:{qid}"
+        elif sources.match(src):
+            key, name, entries, _ = sources.load(src)
         else:
             raise PlaylistError("网页里请用“导入歌单文件”按钮选择文件")
         return self._start(name, key, entries, auto=auto_playlist)

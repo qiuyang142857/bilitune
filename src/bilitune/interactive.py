@@ -17,7 +17,7 @@ from typing import Callable
 
 import typer
 
-from bilitune import downloader, environment, paths, playlist as pl, qqmusic, settings
+from bilitune import downloader, environment, paths, playlist as pl, settings, sources
 from bilitune.inputs import SHORT_HOSTS, InputError, host_of, parse_video
 
 PLAYLIST_SUFFIXES = (".txt", ".csv", ".tsv")
@@ -25,7 +25,7 @@ PLAYLIST_SUFFIXES = (".txt", ".csv", ".tsv")
 
 @dataclass(frozen=True)
 class Action:
-    kind: str            # "videos" | "playlist" | "search" | "pick" | "menu" | "quit" | "empty"
+    kind: str            # "videos" | "playlist" | "lines" | "search" | "pick" | "menu" | "quit" | "empty"
     value: object = None
 
 
@@ -73,18 +73,24 @@ def classify(text: str) -> Action:
         return Action("menu")
     if t.lower() in ("q", "quit", "exit", "退出", "0"):
         return Action("quit")
-    if pl.is_favlist(t) or qqmusic.is_qq_link(t):
+    if pl.is_favlist(t):
         return Action("playlist", t)
+    if url := sources.extract(t):  # QQ 音乐 / 网易云音乐链接或 App 分享文字
+        return Action("playlist", url)
     if path := _as_path(t):
         return Action("playlist", str(path))
     # 一个或多个视频（空格/逗号分隔）
     pieces = [p for p in re.split(r"[\s,，]+", t) if p]
     if pieces and all(_is_video(p) for p in pieces):
         return Action("videos", pieces)
+    # 多行文字（从任意音乐 App 复制的歌名列表）：当作歌单
+    lines = [ln.strip() for ln in t.splitlines() if ln.strip()]
+    if len(lines) >= 2:
+        return Action("lines", t)
     # 一段文字里夹着链接（例如 B 站 App “分享”复制出来的“【标题】 https://b23.tv/xxx”）
     if m := re.search(r"https?://\S+", t):
         url = m.group(0)
-        if pl.is_favlist(url) or qqmusic.is_qq_link(url):
+        if pl.is_favlist(url):
             return Action("playlist", url)
         if _is_video(url):
             return Action("videos", [url])
@@ -170,7 +176,7 @@ HELP_TEXT = """
   • B 站视频链接或 BV 号（多个用空格隔开）—— 直接下载
   • 一首歌的名字，例如 “天若有情 A-Lin” —— 自动找最匹配的版本下载
   • 歌名后面加 ?，例如 “天若有情 A-Lin?” —— 列出候选，自己选
-  • QQ 音乐歌单分享链接、B 站公开收藏夹链接 —— 批量下载
+  • QQ 音乐 / 网易云音乐歌单分享链接（或 App 复制的分享文字）、B 站公开收藏夹链接 —— 批量下载
   • 歌单文件：把 .txt / .csv 文件拖进这个窗口，然后回车
 [bold]歌单选择时：[/bold] 回车=推荐  数字=换一个  s=跳过  a=剩下自动  q=退出
 [bold]中途退出：[/bold] 再次导入同一个歌单会从上次的位置继续。
@@ -213,5 +219,7 @@ def main_loop(input_fn: Callable[[str], str] = input) -> None:
             _call(cli.get, links=act.value, output=None, audio_format=None, guest=False)
         elif act.kind == "playlist":
             _call(cli.playlist, source=act.value, auto=False, retry=False, show=3, output=None, audio_format=None, guest=False)
+        elif act.kind == "lines":
+            console.print("[yellow]终端里一次只能输入一行。多首歌请存成 .txt 文件拖进来，或使用网页界面（bilitune web）直接粘贴。[/yellow]")
         elif act.kind in ("search", "pick"):
             _call(cli.search, query=[act.value], pick=act.kind == "pick", list_only=False, limit=5, output=None, audio_format=None, guest=False)
